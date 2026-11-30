@@ -28,7 +28,7 @@ import com.example.medicioncloro.ui.viewmodel.EvidenciaFotoViewModel
 import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 
 @Composable
-fun GestionDesviacionesScreen(viewModel: MedicionViewModel, supervisorNombre: String) {
+fun GestionDesviacionesScreen(viewModel: MedicionViewModel, supervisorNombre: String, supervisorId: Long) {
     val desviaciones by viewModel.desviaciones.collectAsStateWithLifecycle()
     var seleccionada by remember { mutableStateOf<Desviacion?>(null) }
 
@@ -85,7 +85,8 @@ fun GestionDesviacionesScreen(viewModel: MedicionViewModel, supervisorNombre: St
                         ph = ph!!,
                         temperatura = temp,
                         turbidez = turb,
-                        supervisor = supervisorNombre
+                        supervisor = supervisorNombre,
+                        supervisorUserId = supervisorId
                     )
                 } else {
                     viewModel.actualizarDesviacion(d.copy(

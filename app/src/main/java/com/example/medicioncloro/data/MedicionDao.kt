@@ -8,6 +8,9 @@ interface MedicionDao {
     @Insert
     suspend fun insertar(medicion: Medicion): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardarDesdeServidor(medicion: Medicion): Long
+
     @Update
     suspend fun actualizar(medicion: Medicion)
 
@@ -23,7 +26,15 @@ interface MedicionDao {
     @Query("SELECT COUNT(*) FROM mediciones")
     suspend fun contar(): Int
 
+    @Query("SELECT * FROM mediciones WHERE sincronizado = 0 AND registradoPorUserId = :usuarioId ORDER BY id ASC")
+    suspend fun obtenerPendientes(usuarioId: Long): List<Medicion>
 
-    @Query("UPDATE mediciones SET sincronizado = 1 WHERE sincronizado = 0")
-    suspend fun sincronizarTodas()
+    @Query("SELECT COUNT(*) FROM mediciones WHERE sincronizado = 0")
+    suspend fun contarPendientes(): Int
+
+    @Query("UPDATE mediciones SET sincronizado = 1, idServidor = :idServidor WHERE id = :id AND registradoPorUserId = :usuarioId")
+    suspend fun marcarSincronizada(id: Int, usuarioId: Long, idServidor: Long): Int
+
+    @Query("SELECT * FROM mediciones WHERE idServidor = :idServidor LIMIT 1")
+    suspend fun buscarPorIdServidor(idServidor: Long): Medicion?
 }

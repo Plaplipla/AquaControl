@@ -1,118 +1,290 @@
 package com.example.medicioncloro.ui.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.medicioncloro.data.EstadoMedicion
-import com.example.medicioncloro.model.Granja
+import com.example.medicioncloro.data.remote.PuntoApiResponse
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
-import com.example.medicioncloro.ui.theme.*
+import com.example.medicioncloro.ui.theme.CorporateRed
+import com.example.medicioncloro.ui.theme.CorporateTextDark
+import com.example.medicioncloro.ui.theme.CorporateTextGray
+import com.example.medicioncloro.ui.theme.RoleJefaturaPurple
 import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
+import java.io.IOException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportesScreen(viewModel: MedicionViewModel) {
-    val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
-    var granjaSeleccionada by remember { mutableStateOf<Granja?>(null) }
-    var expandido by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val granjas by viewModel.granjasServidor.collectAsStateWithLifecycle()
+    val puntos by viewModel.puntosServidor.collectAsStateWithLifecycle()
+    val reporte by viewModel.reporteServidor.collectAsStateWithLifecycle()
+    val mensaje by viewModel.mensajeServidor.collectAsStateWithLifecycle()
+    val cargando by viewModel.cargandoServidor.collectAsStateWithLifecycle()
+    val archivo by viewModel.archivoReporte.collectAsStateWithLifecycle()
 
-    val medicionesFiltradas = if (granjaSeleccionada == null) {
-        mediciones
-    } else {
-        val puntosIds = viewModel.puntos.filter { it.granjaId == granjaSeleccionada!!.id }.map { it.id }
-        mediciones.filter { it.puntoId in puntosIds }
+    var granjaId by remember { mutableStateOf<Long?>(null) }
+    var puntoId by remember { mutableStateOf<Long?>(null) }
+    var fechaDesde by remember { mutableStateOf("") }
+    var fechaHasta by remember { mutableStateOf("") }
+    var menuGranjaAbierto by remember { mutableStateOf(false) }
+    var menuPuntoAbierto by remember { mutableStateOf(false) }
+    var errorGuardado by remember { mutableStateOf<String?>(null) }
+    val puntosVisibles = puntos.filter { granjaId == null || it.granjaId == granjaId }
+
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null && archivo != null) {
+            try {
+                val salida = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("No se pudo abrir el archivo de destino.")
+                salida.use { it.write(archivo!!.contenido) }
+                errorGuardado = null
+            } catch (error: IOException) {
+                errorGuardado = "No se pudo guardar el PDF: ${error.message}"
+            }
+        }
+        viewModel.limpiarArchivoReporte()
+    }
+    val excelLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    ) { uri ->
+        if (uri != null && archivo != null) {
+            try {
+                val salida = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("No se pudo abrir el archivo de destino.")
+                salida.use { it.write(archivo!!.contenido) }
+                errorGuardado = null
+            } catch (error: IOException) {
+                errorGuardado = "No se pudo guardar el Excel: ${error.message}"
+            }
+        }
+        viewModel.limpiarArchivoReporte()
     }
 
-    val reporte = viewModel.granjas.map { g ->
-        val puntosIds = viewModel.puntos.filter { it.granjaId == g.id }.map { it.id }
-        val meds = medicionesFiltradas.filter { it.puntoId in puntosIds }
-        val normales = meds.count { it.estado == EstadoMedicion.NORMAL }
-        val criticos = meds.count { it.estado == EstadoMedicion.CRITICO }
-        val promCloro = if (meds.isNotEmpty()) meds.map { it.cloroLibre }.average() else 0.0
-        Triple(g.nombre, Triple(meds.size, normales, criticos), promCloro)
+    LaunchedEffect(Unit) {
+        viewModel.cargarCatalogoServidor()
+        viewModel.cargarReporte(null, null, null, null)
+    }
+    LaunchedEffect(archivo?.nombre) {
+        archivo?.let {
+            if (it.nombre.endsWith(".pdf")) pdfLauncher.launch(it.nombre)
+            else excelLauncher.launch(it.nombre)
+        }
     }
 
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
         CorporateHeader(
             title = "Reportes",
-            subtitle = "Resumen y comparación por granja",
+            subtitle = "Datos del servidor, comparaciones y exportación",
             lineColor = RoleJefaturaPurple
         )
-
-        // Filtro por granja
-        ExposedDropdownMenuBox(expanded = expandido, onExpandedChange = { expandido = it }) {
+        ExposedDropdownMenuBox(
+            expanded = menuGranjaAbierto,
+            onExpandedChange = { menuGranjaAbierto = it }
+        ) {
             OutlinedTextField(
-                value = granjaSeleccionada?.nombre ?: "Todas las granjas",
+                value = granjas.firstOrNull { it.id == granjaId }?.nombre ?: "Todas las granjas",
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Filtrar por Granja") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expandido) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = RoleJefaturaPurple,
-                    unfocusedBorderColor = Color.LightGray
-                )
+                label = { Text("Granja") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuGranjaAbierto) },
+                modifier = Modifier.fillMaxWidth().menuAnchor()
             )
-            ExposedDropdownMenu(expanded = expandido, onDismissRequest = { expandido = false }, modifier = Modifier.background(Color.White)) {
+            ExposedDropdownMenu(
+                expanded = menuGranjaAbierto,
+                onDismissRequest = { menuGranjaAbierto = false }
+            ) {
                 DropdownMenuItem(
                     text = { Text("Todas las granjas") },
-                    onClick = { granjaSeleccionada = null; expandido = false }
+                    onClick = {
+                        granjaId = null
+                        puntoId = null
+                        menuGranjaAbierto = false
+                    }
                 )
-                viewModel.granjas.forEach { g ->
+                granjas.forEach { granja ->
                     DropdownMenuItem(
-                        text = { Text(g.nombre) },
-                        onClick = { granjaSeleccionada = g; expandido = false }
+                        text = { Text(granja.nombre) },
+                        onClick = {
+                            granjaId = granja.id
+                            puntoId = null
+                            menuGranjaAbierto = false
+                        }
                     )
                 }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+        Spacer(Modifier.height(8.dp))
+        ExposedDropdownMenuBox(
+            expanded = menuPuntoAbierto,
+            onExpandedChange = { menuPuntoAbierto = it }
         ) {
-            items(reporte.filter { it.second.first > 0 }) { (nombre, conteos, promCloro) ->
-                val (total, normales, criticos) = conteos
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(nombre, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = CorporateTextDark)
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Total: $total", fontSize = 12.sp, color = CorporateTextGray)
-                            Text("Normales: $normales", fontSize = 12.sp, color = StatusNormal, fontWeight = FontWeight.Bold)
-                            Text("Críticos: $criticos", fontSize = 12.sp, color = StatusCritical, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = puntosVisibles.firstOrNull { it.id == puntoId }?.let(::etiquetaPunto)
+                    ?: "Todos los puntos",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Punto de medición") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuPuntoAbierto) },
+                modifier = Modifier.fillMaxWidth().menuAnchor()
+            )
+            ExposedDropdownMenu(
+                expanded = menuPuntoAbierto,
+                onDismissRequest = { menuPuntoAbierto = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Todos los puntos") },
+                    onClick = { puntoId = null; menuPuntoAbierto = false }
+                )
+                puntosVisibles.forEach { punto ->
+                    DropdownMenuItem(
+                        text = { Text(etiquetaPunto(punto)) },
+                        onClick = { puntoId = punto.id; menuPuntoAbierto = false }
+                    )
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = fechaDesde,
+                onValueChange = { fechaDesde = it },
+                label = { Text("Desde (ISO)") },
+                supportingText = { Text("2026-11-01T00:00:00") },
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = fechaHasta,
+                onValueChange = { fechaHasta = it },
+                label = { Text("Hasta (ISO)") },
+                supportingText = { Text("2026-11-30T23:59:59") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    viewModel.cargarReporte(
+                        granjaId, puntoId, fechaDesde.takeIf(String::isNotBlank),
+                        fechaHasta.takeIf(String::isNotBlank)
+                    )
+                },
+                enabled = !cargando,
+                modifier = Modifier.weight(1f)
+            ) {
+                if (cargando) CircularProgressIndicator()
+                else Text("Aplicar filtros")
+            }
+            TextButton(
+                onClick = {
+                    viewModel.exportarReporte(
+                        false, granjaId, puntoId,
+                        fechaDesde.takeIf(String::isNotBlank),
+                        fechaHasta.takeIf(String::isNotBlank)
+                    )
+                },
+                enabled = !cargando
+            ) { Text("PDF") }
+            TextButton(
+                onClick = {
+                    viewModel.exportarReporte(
+                        true, granjaId, puntoId,
+                        fechaDesde.takeIf(String::isNotBlank),
+                        fechaHasta.takeIf(String::isNotBlank)
+                    )
+                },
+                enabled = !cargando
+            ) { Text("Excel") }
+        }
+        mensaje?.let {
+            Text(it, color = if (it.startsWith("No se pudo")) CorporateRed else CorporateTextDark)
+        }
+        errorGuardado?.let { Text(it, color = CorporateRed) }
+
+        reporte?.let { resumen ->
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Resumen del servidor", fontWeight = FontWeight.Bold, color = CorporateTextDark)
+                            Text("Mediciones: ${resumen.totalMediciones}")
+                            Text("Cloro promedio: ${resumen.promedioCloroLibre} ppm")
+                            Text("Cloro mínimo/máximo: ${resumen.minimoCloroLibre} / ${resumen.maximoCloroLibre} ppm")
+                            Text("pH promedio: ${resumen.promedioPh} · Temperatura: ${resumen.promedioTemperatura} °C")
+                            Text("Turbidez promedio: ${resumen.promedioTurbidez}")
+                            Text("Estados: ${resumen.medicionesPorEstado.entries.joinToString { "${it.key}: ${it.value}" }}")
+                            Text("Alertas abiertas/cerradas: ${resumen.alertasAbiertas}/${resumen.alertasCerradas}")
+                            Text("Acciones correctivas: ${resumen.accionesCorrectivas}")
                         }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Text("Promedio Cloro: ${"%.2f".format(promCloro)} ppm", fontSize = 14.sp, color = CorporateTextDark)
-                        Spacer(Modifier.height(4.dp))
-                        LinearProgressIndicator(
-                            progress = { (promCloro / 10.0).toFloat().coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(8.dp),
-                            color = if (promCloro in 3.0..5.0) StatusNormal else StatusCritical,
-                            trackColor = Color.LightGray.copy(alpha = 0.3f)
-                        )
+                    }
+                }
+                item {
+                    Text(
+                        "Comparación por punto",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                items(resumen.comparacionPorPunto, key = { it.puntoId }) { punto ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text("${punto.codigoPunto} · ${punto.granja}", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Total ${punto.totalMediciones} · promedio ${punto.promedioCloroLibre} · " +
+                                    "mín ${punto.minimoCloroLibre} · máx ${punto.maximoCloroLibre}",
+                                color = CorporateTextGray
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private fun etiquetaPunto(punto: PuntoApiResponse): String =
+    "${punto.codigo} · ${punto.granja}"

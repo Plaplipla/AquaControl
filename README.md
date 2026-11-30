@@ -28,7 +28,8 @@ AquaControl es una aplicación móvil nativa para Android diseñada para digital
 * **Base de Datos Local:** Room (SQLite)
 * **Navegación:** Navigation Compose
 * **Gestión de Estado:** StateFlow y Corrutinas
-* **Librerías adicionales:** Coil (carga de imágenes), DataStore Preferences (sesión).
+* **Comunicación con backend:** Retrofit y Gson para autenticación, perfil, gestión de usuarios y sincronización de mediciones con JWT.
+* **Preferencias locales:** DataStore Preferences para notificaciones; el JWT se mantiene solo en memoria.
 
 ## 💻 Requisitos e Instalación
 
@@ -43,15 +44,25 @@ Para ejecutar este proyecto localmente, necesitas:
 3. Espera a que Gradle sincronice todas las dependencias.
 4. Ejecuta la aplicación presionando el botón **Run (▶️)**.
 
-## 🔑 Credenciales de Prueba
+## 🔑 Conexión con los microservicios
 
-Para probar las diferentes vistas y funcionalidades, utiliza las siguientes credenciales en la pantalla de Login:
+La pantalla de inicio de sesión usa `POST /api/v1/auth/login` del microservicio Usuarios y Acceso. Inicia XAMPP y ejecuta `.\run-local.ps1` en `usuarios-acceso` y `mediciones` (cada servicio en su propia terminal). Ambos deben compartir `JWT_SECRET`.
 
-| Rol | Correo | Contraseña |
-| :--- | :--- | :--- |
-| **Operario** | `operario@empresa.cl` | `123456` |
-| **Supervisor** | `supervisor@empresa.cl` | `123456` |
-| **Jefatura** | `jefatura@empresa.cl` | `123456` |
+La base de datos correspondiente debe existir antes de arrancar cada servicio. Flyway aplica automáticamente las migraciones versionadas al iniciar: en una base existente sin historial, la registra como versión 1 y aplica las migraciones posteriores sin borrar datos. No ejecutes manualmente los scripts de migración ni borres `flyway_schema_history`. En el primer inicio de Usuarios y Acceso puedes crear la cuenta Jefatura `jefatura@empresa.cl` con contraseña `12345678`.
+
+La app conserva el JWT en memoria y lo envía como `Authorization: Bearer <token>` tanto a Usuarios y Acceso como a Mediciones. Al registrar una medición, primero se guarda en Room y luego se intenta enviar al backend. Si no hay conexión, queda pendiente para reintento; las claves idempotentes evitan duplicados. Al iniciar sesión, descarga las mediciones permitidas y el catálogo de granjas/puntos. Jefatura administra las asignaciones de granjas y puntos desde la pantalla de usuarios; los cambios de asignación requieren iniciar sesión de nuevo para renovar los claims del token.
+
+Las alertas se leen del servidor. Operarios y Supervisores pueden registrar acciones correctivas; solo Supervisores pueden cerrar una alerta, indicando una medición normal posterior del mismo punto. Jefatura consulta los reportes en vivo con filtros por granja, punto y período y puede guardar su exportación PDF o Excel (XLSX) en el teléfono.
+
+El emulador Android accede a Usuarios y Acceso en `http://10.0.2.2:8082/` y a Mediciones en `http://10.0.2.2:8083/`. Para cambiar las direcciones base, configura las propiedades Gradle `aquacontrolApiBaseUrl` y `aquacontrolMedicionesApiBaseUrl`, por ejemplo:
+
+```powershell
+.\gradlew.bat installDebug `
+  -PaquacontrolApiBaseUrl="http://192.168.1.20:8082/" `
+  -PaquacontrolMedicionesApiBaseUrl="http://192.168.1.20:8083/"
+```
+
+En un teléfono físico reemplaza la IP de ejemplo por la IP local del computador. La configuración HTTP es solo para desarrollo local; usa HTTPS al desplegar los servicios. El token de acceso no se persiste; después de cerrar la app hay que iniciar sesión nuevamente. Las fotografías elegidas desde cámara o galería se envían al endpoint de evidencia de Mediciones al sincronizar la medición.
 
 ---
 *Proyecto desarrollado para la asignatura DSY1105 de la Escuela de Informática y Telecomunicaciones.*

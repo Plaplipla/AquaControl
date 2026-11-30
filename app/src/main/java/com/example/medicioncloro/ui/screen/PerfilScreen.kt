@@ -2,16 +2,25 @@ package com.example.medicioncloro.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medicioncloro.model.Rol
@@ -24,11 +33,28 @@ import com.example.medicioncloro.ui.theme.*
 fun PerfilScreen(
     usuario: Usuario,
     notifActivas: Boolean,
+    isSaving: Boolean,
+    mensaje: String?,
+    onCargarPerfil: () -> Unit,
+    onActualizarPerfil: (String, String) -> Unit,
+    onLimpiarMensaje: () -> Unit,
     onNotifChange: (Boolean) -> Unit,
     onLogout: () -> Unit
 ) {
+    var nombre by remember(usuario.id) { mutableStateOf(usuario.nombre) }
+    var correo by remember(usuario.id) { mutableStateOf(usuario.correo) }
+
+    LaunchedEffect(usuario.id, usuario.nombre, usuario.correo) {
+        nombre = usuario.nombre
+        correo = usuario.correo
+    }
+
+    LaunchedEffect(usuario.id) {
+        onCargarPerfil()
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         CorporateHeader(
@@ -59,8 +85,8 @@ fun PerfilScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        Text(usuario.nombre, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = CorporateTextDark)
-        Text(usuario.correo, fontSize = 14.sp, color = CorporateTextGray)
+        Text(nombre, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = CorporateTextDark)
+        Text(correo, fontSize = 14.sp, color = CorporateTextGray)
 
         Spacer(Modifier.height(8.dp))
 
@@ -71,6 +97,55 @@ fun PerfilScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+
+        OutlinedTextField(
+            value = nombre,
+            onValueChange = {
+                nombre = it
+                onLimpiarMensaje()
+            },
+            label = { Text("Nombre completo") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = correo,
+            onValueChange = {
+                correo = it
+                onLimpiarMensaje()
+            },
+            label = { Text("Correo") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = { onActualizarPerfil(nombre, correo) },
+            enabled = !isSaving,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = PrimaryWaterBlue)
+        ) {
+            if (isSaving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Guardar perfil")
+            }
+        }
+        if (mensaje != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                mensaje,
+                color = if (mensaje.startsWith("Perfil actualizado")) CorporateDarkBlue else CorporateRed,
+                fontSize = 14.sp
+            )
+        }
+        Spacer(Modifier.height(24.dp))
 
         Card(
             shape = RoundedCornerShape(16.dp),

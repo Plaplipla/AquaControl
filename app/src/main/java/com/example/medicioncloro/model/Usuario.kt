@@ -1,10 +1,10 @@
 package com.example.medicioncloro.model
 
 data class Usuario(
-    val id: Int,
+    val id: Long,
     val nombre: String,
     val correo: String,
-    val password: String,
     val rol: Rol,
-    val granjasAsignadas: List<Int> = emptyList()
+    val granjasAsignadas: List<Long> = emptyList(),
+    val puntosAsignados: List<Long> = emptyList()
 )

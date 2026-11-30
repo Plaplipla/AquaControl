@@ -2,7 +2,9 @@ package com.example.medicioncloro.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -20,6 +22,7 @@ import com.example.medicioncloro.data.EstadoMedicion
 import com.example.medicioncloro.model.Usuario
 import com.example.medicioncloro.ui.screen.components.CorporateActionCard
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
+import com.example.medicioncloro.ui.screen.components.SincronizacionMedicionesCard
 import com.example.medicioncloro.ui.theme.*
 import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 
@@ -44,22 +47,23 @@ fun HomeSupervisorScreen(
 
     val pendientes = desviaciones.count { it.estado != "RESUELTA" }
     val alertasActivas = alertas.count { !it.atendida }
+    val pendientesDeSync = todasLasMediciones.count {
+        !it.sincronizado && it.registradoPorUserId == usuario.id
+    }
 
-    // Definición de colores para las tarjetas
-    val colorMedicionesBg = Color(0xFFE3F2FD) // Azul claro
-    val colorMedicionesText = Color(0xFF1565C0) // Azul oscuro
+    val colorMedicionesBg = Color(0xFFE3F2FD)
+    val colorMedicionesText = Color(0xFF1565C0)
+    val colorAlertasBg = CorporateRed.copy(alpha = 0.1f)
+    val colorAlertasText = CorporateRed
+    val colorDesviacionesBg = RoleOperarioTeal.copy(alpha = 0.1f)
+    val colorDesviacionesText = RoleOperarioTeal
+    val colorHistoricoBg = Color(0xFFFDF4E3)
+    val colorHistoricoText = Color(0xFFB07D3E)
 
-    val colorAlertasBg = CorporateRed.copy(alpha = 0.1f) // Rojo claro
-    val colorAlertasText = CorporateRed // Rojo
-
-    val colorDesviacionesBg = RoleOperarioTeal.copy(alpha = 0.1f) // Verde Agua claro
-    val colorDesviacionesText = RoleOperarioTeal // Verde Agua
-
-    val colorHistoricoBg = Color(0xFFFDF4E3) // Un tono crema/arena muy suave
-    val colorHistoricoText = Color(0xFFB07D3E) // Un tono mostaza/dorado opaco
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState()) // <-- SCROLL AGREGADO
             .padding(24.dp)
     ) {
         Text(
@@ -75,7 +79,6 @@ fun HomeSupervisorScreen(
             lineColor = RoleSupervisorOrange
         )
 
-        // Tarjeta oscura con resumen
         Card(
             modifier = Modifier.fillMaxWidth().height(170.dp),
             shape = RoundedCornerShape(24.dp),
@@ -106,7 +109,8 @@ fun HomeSupervisorScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Lista de tarjetas de acción
+        SincronizacionMedicionesCard(viewModel, usuario.id, usuario.nombre, pendientesDeSync)
+
         CorporateActionCard(
             icon = Icons.Default.Search,
             title = "Consultar Mediciones",

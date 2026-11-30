@@ -29,11 +29,17 @@ import kotlinx.coroutines.launch
 fun AppNavigation(
     sessionVM: SessionViewModel,
     medicionVM: MedicionViewModel,
-    registroVM: RegistroMedicionViewModel
+    registroVM: RegistroMedicionViewModel,
+    usuariosAdminVM: UsuariosAdminViewModel
 ) {
     val navController = rememberNavController()
     val usuario by sessionVM.usuario.collectAsStateWithLifecycle()
     if (usuario == null) return
+
+    LaunchedEffect(usuario!!.id) {
+        medicionVM.sincronizarYActualizarMediciones(usuario!!.id, usuario!!.nombre)
+        medicionVM.cargarCatalogoServidor()
+    }
 
     val rol = usuario!!.rol
     val menuItems = menuPorRol(rol)
@@ -58,6 +64,7 @@ fun AppNavigation(
         AppRoutes.HISTORICO -> "Histórico"
         AppRoutes.REPORTES -> "Reportes"
         AppRoutes.AUDITORIA -> "Auditoría"
+        AppRoutes.USUARIOS -> "Usuarios"
         AppRoutes.PERFIL -> "Perfil"
         else -> "AquaControl"
     }
@@ -180,7 +187,12 @@ fun AppNavigation(
                         RegistroMedicionScreen(
                             viewModel = registroVM,
                             nombreOperario = usuario!!.nombre,
+                            usuarioId = usuario!!.id,
                             onGuardado = {
+                                medicionVM.sincronizarYActualizarMediciones(
+                                    usuario!!.id,
+                                    usuario!!.nombre
+                                )
                                 navController.navigate(AppRoutes.MEDICIONES) {
                                     popUpTo(AppRoutes.HOME)
                                 }
@@ -192,11 +204,12 @@ fun AppNavigation(
                     }
                 }
                 composable(AppRoutes.ALERTAS) {
-                    AlertasScreen(medicionVM, rol)
+                    LaunchedEffect(Unit) { medicionVM.cargarCatalogoServidor() }
+                    AlertasScreen(medicionVM, usuario!!)
                 }
                 composable(AppRoutes.DESVIACIONES) {
                     if (rol == Rol.SUPERVISOR) {
-                        GestionDesviacionesScreen(medicionVM, usuario!!.nombre)
+                        GestionDesviacionesScreen(medicionVM, usuario!!.nombre, usuario!!.id)
                     } else {
                         AccesoDenegadoScreen(rol) { navController.popBackStack() }
                     }
@@ -218,11 +231,28 @@ fun AppNavigation(
                         AccesoDenegadoScreen(rol) { navController.popBackStack() }
                     }
                 }
+                composable(AppRoutes.USUARIOS) {
+                    if (rol == Rol.JEFATURA) {
+                        UsuariosScreen(usuariosAdminVM)
+                    } else {
+                        AccesoDenegadoScreen(rol) { navController.popBackStack() }
+                    }
+                }
                 composable(AppRoutes.PERFIL) {
                     val notif by sessionVM.notifActivas.collectAsStateWithLifecycle()
-                    PerfilScreen(usuario!!, notif,
+                    val actualizando by sessionVM.isUpdatingProfile.collectAsStateWithLifecycle()
+                    val mensajePerfil by sessionVM.profileMessage.collectAsStateWithLifecycle()
+                    PerfilScreen(
+                        usuario = usuario!!,
+                        notifActivas = notif,
+                        isSaving = actualizando,
+                        mensaje = mensajePerfil,
+                        onCargarPerfil = { sessionVM.cargarPerfil() },
+                        onActualizarPerfil = sessionVM::actualizarPerfil,
+                        onLimpiarMensaje = sessionVM::limpiarMensajePerfil,
                         onNotifChange = { sessionVM.setNotifActivas(it) },
-                        onLogout = { sessionVM.logout() })
+                        onLogout = { sessionVM.logout() }
+                    )
                 }
             }
         }

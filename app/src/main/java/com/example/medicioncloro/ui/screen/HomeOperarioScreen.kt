@@ -2,7 +2,9 @@ package com.example.medicioncloro.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -18,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.medicioncloro.model.Usuario
 import com.example.medicioncloro.ui.screen.components.CorporateActionCard
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
+import com.example.medicioncloro.ui.screen.components.SincronizacionMedicionesCard
 import com.example.medicioncloro.ui.theme.*
 import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 
@@ -32,23 +35,24 @@ fun HomeOperarioScreen(
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
     val alertas by viewModel.alertas.collectAsStateWithLifecycle()
 
-    val misMediciones = mediciones.filter { it.registradoPor == usuario.nombre }
+    val misMediciones = mediciones.filter { it.registradoPorUserId == usuario.id }
     val pendientesDeSync = misMediciones.count { !it.sincronizado }
-    val alertasActivas = alertas.count { !it.atendida }
+    val idsMisMediciones = misMediciones.map { it.id }.toSet()
+    val alertasActivas = alertas.count {
+        !it.atendida && it.medicionId in idsMisMediciones
+    }
 
-    // Colores pastel para las tarjetas
-    val colorMedicionesBg = Color(0xFFE3F2FD) // Azul muy claro
-    val colorMedicionesText = Color(0xFF1565C0) // Azul vivo
-
-    val colorRegistroBg = RoleOperarioTeal.copy(alpha = 0.1f) // Verde aguado muy claro
-    val colorRegistroText = RoleOperarioTeal // Verde aguado
-
-    val colorAlertasBg = CorporateRed.copy(alpha = 0.1f) // Rojo muy claro
-    val colorAlertasText = CorporateRed // Rojo
+    val colorMedicionesBg = Color(0xFFE3F2FD)
+    val colorMedicionesText = Color(0xFF1565C0)
+    val colorRegistroBg = RoleOperarioTeal.copy(alpha = 0.1f)
+    val colorRegistroText = RoleOperarioTeal
+    val colorAlertasBg = CorporateRed.copy(alpha = 0.1f)
+    val colorAlertasText = CorporateRed
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState()) // <-- SCROLL AGREGADO
             .padding(24.dp)
     ) {
         Text(
@@ -64,11 +68,8 @@ fun HomeOperarioScreen(
             lineColor = RoleOperarioTeal
         )
 
-        // Tarjeta azul oscura con información
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp),
+            modifier = Modifier.fillMaxWidth().height(200.dp),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = CorporateDarkBlue)
         ) {
@@ -81,9 +82,7 @@ fun HomeOperarioScreen(
                         .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(100.dp))
                 )
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text("CONTROL DE LA OPERACIÓN", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
@@ -97,33 +96,8 @@ fun HomeOperarioScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // TARJETA DE SINCRONIZACIÓN
-        if (pendientesDeSync > 0) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = StatusWarning.copy(alpha = 0.1f))
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CloudOff, contentDescription = null, tint = StatusWarning)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Trabajando sin conexión", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = StatusWarning)
-                        Text("Tienes $pendientesDeSync registros pendientes.", fontSize = 12.sp, color = CorporateTextDark)
-                    }
-                    Button(
-                        onClick = { viewModel.sincronizarMediciones() },
-                        colors = ButtonDefaults.buttonColors(containerColor = StatusWarning),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text("Sincronizar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
-            }
-        }
+        SincronizacionMedicionesCard(viewModel, usuario.id, usuario.nombre, pendientesDeSync)
 
-        // Tarjetas de acción con los NUEVOS COLORES
         CorporateActionCard(
             icon = Icons.Default.WaterDrop,
             title = "Mediciones",

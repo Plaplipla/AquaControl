@@ -2,7 +2,9 @@ package com.example.medicioncloro.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -34,24 +36,21 @@ fun HomeJefaturaScreen(
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
     val alertas by viewModel.alertas.collectAsStateWithLifecycle()
 
-    // Calculamos datos para la tarjeta superior
     val normales = mediciones.count { it.estado == EstadoMedicion.NORMAL }
     val porcentaje = if (mediciones.isNotEmpty()) (normales * 100) / mediciones.size else 0
     val alertasActivas = alertas.count { !it.atendida }
 
-    // Colores Pastel para las tarjetas
-    val colorReportesBg = Color(0xFFE3F2FD) // Azul claro
+    val colorReportesBg = Color(0xFFE3F2FD)
     val colorReportesText = Color(0xFF1565C0)
-
-    val colorHistoricoBg = Color(0xFFFDF4E3) // Crema/Arena
+    val colorHistoricoBg = Color(0xFFFDF4E3)
     val colorHistoricoText = Color(0xFFB07D3E)
-
-    val colorAuditoriaBg = RoleJefaturaPurple.copy(alpha = 0.1f) // Púrpura claro
+    val colorAuditoriaBg = RoleJefaturaPurple.copy(alpha = 0.1f)
     val colorAuditoriaText = RoleJefaturaPurple
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState()) // <-- SCROLL AGREGADO
             .padding(24.dp)
     ) {
         Text(
@@ -67,7 +66,6 @@ fun HomeJefaturaScreen(
             lineColor = RoleJefaturaPurple
         )
 
-        // Tarjeta oscura con resumen ejecutivo
         Card(
             modifier = Modifier.fillMaxWidth().height(150.dp),
             shape = RoundedCornerShape(24.dp),
@@ -99,10 +97,9 @@ fun HomeJefaturaScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Tarjetas de acción
         CorporateActionCard(
             icon = Icons.Default.Assessment,
-            title = "Reportes",
+            title = "Reportes y Gráficos",
             subtitle = "Analiza promedios y compara granjas",
             onClick = onIrAReportes,
             containerColor = colorReportesBg,

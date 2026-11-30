@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+val apiBaseUrl = providers.gradleProperty("aquacontrolApiBaseUrl")
+    .orElse("http://10.0.2.2:8082/")
+    .get()
+val medicionesApiBaseUrl = providers.gradleProperty("aquacontrolMedicionesApiBaseUrl")
+    .orElse("http://10.0.2.2:8083/")
+    .get()
+
 android {
     namespace = "com.example.medicioncloro"
     compileSdk = 35
@@ -15,11 +22,17 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "AQUACONTROL_API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "AQUACONTROL_MEDICIONES_API_BASE_URL", "\"$medicionesApiBaseUrl\"")
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["allowCleartextTraffic"] = "true"
+        }
         release {
             isMinifyEnabled = false
+            manifestPlaceholders["allowCleartextTraffic"] = "false"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -32,6 +45,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -57,6 +71,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
 
     // Room (SQLite)
     implementation(libs.androidx.room.runtime)
@@ -74,6 +90,7 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

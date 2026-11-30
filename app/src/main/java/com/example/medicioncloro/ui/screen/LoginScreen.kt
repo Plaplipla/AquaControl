@@ -36,6 +36,7 @@ fun LoginScreen(sessionViewModel: SessionViewModel) {
     var passwordVisible by remember { mutableStateOf(false) }
 
     val error by sessionViewModel.errorLogin.collectAsStateWithLifecycle()
+    val isLoggingIn by sessionViewModel.isLoggingIn.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
 
@@ -143,9 +144,18 @@ fun LoginScreen(sessionViewModel: SessionViewModel) {
                         onClick = { sessionViewModel.login(correo, password) },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         shape = RoundedCornerShape(16.dp),
+                        enabled = !isLoggingIn,
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryWaterBlue)
                     ) {
-                        Text("Ingresar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        if (isLoggingIn) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Ingresar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
                     }
                 }
             }
@@ -158,10 +168,8 @@ fun LoginScreen(sessionViewModel: SessionViewModel) {
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Credenciales de prueba:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CorporateDarkBlue)
-                    Text("operario@empresa.cl / 123456", fontSize = 12.sp, color = CorporateTextGray)
-                    Text("supervisor@empresa.cl / 123456", fontSize = 12.sp, color = CorporateTextGray)
-                    Text("jefatura@empresa.cl / 123456", fontSize = 12.sp, color = CorporateTextGray)
+                    Text("Acceso seguro:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CorporateDarkBlue)
+                    Text("Ingresa con las credenciales entregadas por jefatura.", fontSize = 12.sp, color = CorporateTextGray)
                 }
             }
         }

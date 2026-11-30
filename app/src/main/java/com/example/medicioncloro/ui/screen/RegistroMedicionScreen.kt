@@ -30,6 +30,7 @@ import com.example.medicioncloro.ui.viewmodel.RegistroMedicionViewModel
 fun RegistroMedicionScreen(
     viewModel: RegistroMedicionViewModel,
     nombreOperario: String,
+    usuarioId: Long,
     onGuardado: () -> Unit,
     onCancelar: () -> Unit,
     fotoVM: EvidenciaFotoViewModel = viewModel()
@@ -205,7 +206,14 @@ fun RegistroMedicionScreen(
         Spacer(Modifier.height(24.dp))
 
         Button(
-            onClick = { viewModel.guardarMedicion(nombreOperario, foto.uri?.toString(), onSuccess = onGuardado) },
+            onClick = {
+                viewModel.guardarMedicion(
+                    nombreOperario,
+                    usuarioId,
+                    foto.uri?.toString(),
+                    onSuccess = onGuardado
+                )
+            },
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryWaterBlue)

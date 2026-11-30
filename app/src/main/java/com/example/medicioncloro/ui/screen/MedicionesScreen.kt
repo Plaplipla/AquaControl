@@ -28,6 +28,7 @@ import com.example.medicioncloro.data.EstadoMedicion
 import com.example.medicioncloro.data.Medicion
 import com.example.medicioncloro.model.*
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
+import com.example.medicioncloro.ui.screen.components.SincronizacionMedicionesCard
 import com.example.medicioncloro.ui.screen.components.getRoleColor
 import com.example.medicioncloro.ui.theme.*
 import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
@@ -35,35 +36,65 @@ import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 @Composable
 fun MedicionesScreen(viewModel: MedicionViewModel, usuario: Usuario) {
     val todasLasMediciones by viewModel.mediciones.collectAsStateWithLifecycle()
-    val medicionesActuales = remember(todasLasMediciones) { viewModel.obtenerMedicionesActuales() }
+    val medicionesVisibles = remember(todasLasMediciones, usuario.id, usuario.rol) {
+        if (usuario.rol == Rol.OPERARIO) {
+            todasLasMediciones.filter { it.registradoPorUserId == usuario.id }
+        } else {
+            todasLasMediciones
+        }
+    }
+    val medicionesActuales = remember(medicionesVisibles) {
+        medicionesVisibles
+            .groupBy { it.puntoId }
+            .mapNotNull { (_, lista) -> lista.maxByOrNull { it.fechaHora } }
+    }
+    val pendientesDeSync = todasLasMediciones.count {
+        !it.sincronizado && it.registradoPorUserId == usuario.id
+    }
 
     // Filtro P14
     val granjasVisibles = if (usuario.rol == Rol.OPERARIO || usuario.rol == Rol.SUPERVISOR) {
-        viewModel.granjas.filter { it.id in usuario.granjasAsignadas }
+        viewModel.granjas.filter { it.id.toLong() in usuario.granjasAsignadas }
     } else {
         viewModel.granjas
     }
 
     var granjaSeleccionadaId by remember { mutableStateOf<Int?>(null) }
 
-    if (granjaSeleccionadaId == null) {
-        ListaGranjas(
-            granjas = granjasVisibles,
-            rol = usuario.rol, // <-- PASAMOS EL ROL
-            onGranjaClick = { granjaSeleccionadaId = it.id }
+    Column(Modifier.fillMaxSize()) {
+        SincronizacionMedicionesCard(
+            viewModel,
+            usuario.id,
+            usuario.nombre,
+            pendientesDeSync
         )
-    } else {
-        val granja = granjasVisibles.find { it.id == granjaSeleccionadaId }
-        val puntosDeGranja = viewModel.puntos.filter { it.granjaId == granjaSeleccionadaId }.map { it.id }
-        val medicionesDeGranja = medicionesActuales.filter { it.puntoId in puntosDeGranja }
+        Box(Modifier.weight(1f)) {
+            if (granjaSeleccionadaId == null) {
+                ListaGranjas(
+                    granjas = granjasVisibles,
+                    rol = usuario.rol,
+                    onGranjaClick = { granjaSeleccionadaId = it.id }
+                )
+            } else {
+                val granja = granjasVisibles.find { it.id == granjaSeleccionadaId }
+                val puntosDeGranja = viewModel.puntos
+                    .filter { it.granjaId == granjaSeleccionadaId }
+                    .map { it.id }
+                val medicionesDeGranja = medicionesActuales.filter { it.puntoId in puntosDeGranja }
 
-        DetalleMedicionesGranja(
-            granja = granja!!,
-            mediciones = medicionesDeGranja,
-            viewModel = viewModel,
-            rol = usuario.rol, // <-- PASAMOS EL ROL
-            onVolver = { granjaSeleccionadaId = null }
-        )
+                if (granja == null) {
+                    ListaGranjas(granjasVisibles, usuario.rol) { granjaSeleccionadaId = it.id }
+                } else {
+                    DetalleMedicionesGranja(
+                        granja = granja,
+                        mediciones = medicionesDeGranja,
+                        viewModel = viewModel,
+                        rol = usuario.rol,
+                        onVolver = { granjaSeleccionadaId = null }
+                    )
+                }
+            }
+        }
     }
 }
 

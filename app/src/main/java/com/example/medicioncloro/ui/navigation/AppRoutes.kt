@@ -14,6 +14,7 @@ object AppRoutes {
     const val HISTORICO = "historico"
     const val REPORTES = "reportes"
     const val AUDITORIA = "auditoria" // NUEVA RUTA
+    const val USUARIOS = "usuarios"
     const val PERFIL = "perfil"
 }
 
@@ -40,6 +41,7 @@ fun menuPorRol(rol: Rol): List<NavItem> = when (rol) {
         NavItem(AppRoutes.REPORTES, "Reportes", Icons.Default.Assessment),
         NavItem(AppRoutes.HISTORICO, "Histórico", Icons.Default.History),
         NavItem(AppRoutes.AUDITORIA, "Auditoría", Icons.Default.FactCheck), // NUEVO MENÚ
+        NavItem(AppRoutes.USUARIOS, "Usuarios", Icons.Default.Group),
         NavItem(AppRoutes.PERFIL, "Perfil", Icons.Default.Person)
     )
 }

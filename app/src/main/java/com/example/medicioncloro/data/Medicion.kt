@@ -1,11 +1,20 @@
 package com.example.medicioncloro.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
+import java.util.UUID
 
 enum class EstadoMedicion { NORMAL, ADVERTENCIA, CRITICO }
 
-@Entity(tableName = "mediciones")
+@Entity(
+    tableName = "mediciones",
+    indices = [
+        Index(value = ["clientRequestId"], unique = true),
+        Index(value = ["idServidor"], unique = true)
+    ]
+)
 data class Medicion(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val puntoId: Int,
@@ -18,5 +27,9 @@ data class Medicion(
     val observaciones: String = "",
     val registradoPor: String = "",
     val evidenciaUri: String? = null,
-    val sincronizado: Boolean = false
+    val sincronizado: Boolean = false,
+    @ColumnInfo(defaultValue = "''")
+    val clientRequestId: String = UUID.randomUUID().toString(),
+    val registradoPorUserId: Long? = null,
+    val idServidor: Long? = null
 )

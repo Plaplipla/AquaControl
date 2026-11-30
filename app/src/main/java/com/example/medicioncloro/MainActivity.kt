@@ -13,9 +13,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.medicioncloro.data.AuthRepository
 import com.example.medicioncloro.data.AppDatabase
 import com.example.medicioncloro.data.MedicionRepository
 import com.example.medicioncloro.data.PreferenciasRepository
+import com.example.medicioncloro.data.remote.ApiClient
 import com.example.medicioncloro.ui.navigation.AppNavigation
 import com.example.medicioncloro.ui.screen.LoginScreen
 import com.example.medicioncloro.ui.theme.MedicionCloroTheme
@@ -25,14 +27,17 @@ class MainActivity : ComponentActivity() {
 
     private val database by lazy { AppDatabase.getDatabase(this) }
     private val prefs by lazy { PreferenciasRepository(this) }
+    private val authRepo by lazy { AuthRepository(ApiClient.usuariosApi) }
     private val medicionRepo by lazy {
         MedicionRepository(
             database.medicionDao(),
             database.alertaDao(),
-            database.desviacionDao()
+            database.desviacionDao(),
+            ApiClient.medicionesApi,
+            this
         )
     }
-    private val factory by lazy { ViewModelFactory(medicionRepo, prefs) }
+    private val factory by lazy { ViewModelFactory(medicionRepo, prefs, authRepo) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +48,7 @@ class MainActivity : ComponentActivity() {
                     val sessionVM: SessionViewModel = viewModel(factory = factory)
                     val medicionVM: MedicionViewModel = viewModel(factory = factory)
                     val registroVM: RegistroMedicionViewModel = viewModel(factory = factory)
+                    val usuariosAdminVM: UsuariosAdminViewModel = viewModel(factory = factory)
                     val usuario by sessionVM.usuario.collectAsStateWithLifecycle()
 
                     AnimatedContent(
@@ -54,7 +60,7 @@ class MainActivity : ComponentActivity() {
                         label = "login_transition"
                     ) { user ->
                         if (user == null) LoginScreen(sessionVM)
-                        else AppNavigation(sessionVM, medicionVM, registroVM)
+                        else AppNavigation(sessionVM, medicionVM, registroVM, usuariosAdminVM)
                     }
                 }
             }
