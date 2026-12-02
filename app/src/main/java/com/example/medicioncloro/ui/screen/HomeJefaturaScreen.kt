@@ -34,11 +34,11 @@ fun HomeJefaturaScreen(
     onIrAAuditoria: () -> Unit
 ) {
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
-    val alertas by viewModel.alertas.collectAsStateWithLifecycle()
+    val alertas by viewModel.alertasServidor.collectAsStateWithLifecycle()
 
     val normales = mediciones.count { it.estado == EstadoMedicion.NORMAL }
     val porcentaje = if (mediciones.isNotEmpty()) (normales * 100) / mediciones.size else 0
-    val alertasActivas = alertas.count { !it.atendida }
+    val alertasActivas = alertas.count { it.estado != "CERRADA" }
 
     val colorReportesBg = Color(0xFFE3F2FD)
     val colorReportesText = Color(0xFF1565C0)

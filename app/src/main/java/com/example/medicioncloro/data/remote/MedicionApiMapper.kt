@@ -5,7 +5,7 @@ import com.example.medicioncloro.data.Medicion
 import java.util.UUID
 
 fun Medicion.toCrearMedicionRequest(): CrearMedicionRequest = CrearMedicionRequest(
-    puntoId = puntoId.toLong(),
+    puntoId = puntoId,
     cloroLibre = cloroLibre,
     ph = ph,
     temperatura = temperatura,
@@ -23,7 +23,7 @@ fun MedicionApiResponse.toLocalMedicion(
     nombreUsuarioActual: String
 ): Medicion = Medicion(
     id = localId,
-    puntoId = puntoId.toInt(),
+    puntoId = puntoId,
     cloroLibre = cloroLibre,
     ph = ph,
     temperatura = temperatura,

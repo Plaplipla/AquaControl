@@ -31,8 +31,6 @@ class MainActivity : ComponentActivity() {
     private val medicionRepo by lazy {
         MedicionRepository(
             database.medicionDao(),
-            database.alertaDao(),
-            database.desviacionDao(),
             ApiClient.medicionesApi,
             this
         )

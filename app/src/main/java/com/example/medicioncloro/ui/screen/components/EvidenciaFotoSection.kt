@@ -100,5 +100,8 @@ fun EvidenciaFotoSection(viewModel: EvidenciaFotoViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = CorporateDarkBlue)
         }
+        estado.error?.let { mensaje ->
+            Text(mensaje, color = MaterialTheme.colorScheme.error)
+        }
     }
 }

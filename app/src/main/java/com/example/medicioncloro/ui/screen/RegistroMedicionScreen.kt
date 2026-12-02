@@ -18,7 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.medicioncloro.data.GranjaRepository
+import com.example.medicioncloro.data.remote.GranjaApiResponse
+import com.example.medicioncloro.data.remote.PuntoApiResponse
+import com.example.medicioncloro.data.remote.etiqueta
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
 import com.example.medicioncloro.ui.screen.components.EvidenciaFotoSection
 import com.example.medicioncloro.ui.theme.*
@@ -31,6 +33,11 @@ fun RegistroMedicionScreen(
     viewModel: RegistroMedicionViewModel,
     nombreOperario: String,
     usuarioId: Long,
+    granjasServidor: List<GranjaApiResponse>,
+    puntosServidor: List<PuntoApiResponse>,
+    cargandoCatalogo: Boolean,
+    errorCatalogo: String?,
+    onRecargarCatalogo: () -> Unit,
     onGuardado: () -> Unit,
     onCancelar: () -> Unit,
     fotoVM: EvidenciaFotoViewModel = viewModel()
@@ -39,8 +46,7 @@ fun RegistroMedicionScreen(
     val foto by fotoVM.estado.collectAsStateWithLifecycle()
     var granjaExp by remember { mutableStateOf(false) }
     var puntoExp by remember { mutableStateOf(false) }
-    val granjas = GranjaRepository.granjas
-    val puntos = GranjaRepository.puntos.filter { it.granjaId == estado.granjaId }
+    val puntos = puntosServidor.filter { it.granjaId == estado.granjaId }
 
     // Colores neutros para los campos de texto
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -65,6 +71,22 @@ fun RegistroMedicionScreen(
             lineColor = RoleOperarioTeal
         )
 
+        if (cargandoCatalogo) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        errorCatalogo?.let { mensaje ->
+            Text(mensaje, color = CorporateRed)
+            TextButton(onClick = onRecargarCatalogo) {
+                Text("Volver a cargar granjas y puntos")
+            }
+        }
+        if (!cargandoCatalogo && granjasServidor.isEmpty() && errorCatalogo == null) {
+            Text("No hay granjas disponibles para este usuario.", color = CorporateTextGray)
+            TextButton(onClick = onRecargarCatalogo) {
+                Text("Actualizar catálogo")
+            }
+        }
+
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -76,7 +98,8 @@ fun RegistroMedicionScreen(
                 // Granja Dropdown
                 ExposedDropdownMenuBox(granjaExp, { granjaExp = it }) {
                     OutlinedTextField(
-                        value = granjas.find { it.id == estado.granjaId }?.nombre ?: "Seleccionar",
+                        value = granjasServidor.find { it.id == estado.granjaId }
+                            ?.let { "${it.codigo} · ${it.nombre}" } ?: "Seleccionar",
                         onValueChange = {}, readOnly = true,
                         label = { Text("Granja", fontWeight = FontWeight.Bold) },
                         trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = CorporateDarkBlue) },
@@ -91,9 +114,9 @@ fun RegistroMedicionScreen(
                         onDismissRequest = { granjaExp = false },
                         modifier = Modifier.background(Color.White)
                     ) {
-                        granjas.forEach { g ->
+                        granjasServidor.forEach { g ->
                             DropdownMenuItem(
-                                text = { Text(g.nombre) },
+                                text = { Text("${g.codigo} · ${g.nombre}") },
                                 onClick = { viewModel.onGranjaChange(g.id); granjaExp = false }
                             )
                         }
@@ -101,15 +124,16 @@ fun RegistroMedicionScreen(
                 }
 
                 // Punto Dropdown
-                ExposedDropdownMenuBox(puntoExp, { if (estado.granjaId != 0) puntoExp = it }) {
+                ExposedDropdownMenuBox(puntoExp, { if (estado.granjaId != 0L) puntoExp = it }) {
                     OutlinedTextField(
-                        value = puntos.find { it.id == estado.puntoId }?.nombre ?: "Seleccionar",
+                        value = puntos.find { it.id == estado.puntoId }
+                            ?.etiqueta() ?: "Seleccionar",
                         onValueChange = {}, readOnly = true,
                         label = { Text("Línea / Punto", fontWeight = FontWeight.Bold) },
                         trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = CorporateDarkBlue) },
                         leadingIcon = { Icon(Icons.Default.WaterDrop, contentDescription = null, tint = CorporateDarkBlue) },
                         isError = estado.errores.punto != null,
-                        enabled = estado.granjaId != 0,
+                        enabled = estado.granjaId != 0L && puntos.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
                         shape = RoundedCornerShape(12.dp),
                         colors = fieldColors
@@ -121,7 +145,7 @@ fun RegistroMedicionScreen(
                     ) {
                         puntos.forEach { p ->
                             DropdownMenuItem(
-                                text = { Text(p.nombre) },
+                                text = { Text(p.etiqueta()) },
                                 onClick = { viewModel.onPuntoChange(p.id); puntoExp = false }
                             )
                         }
@@ -138,6 +162,12 @@ fun RegistroMedicionScreen(
         OutlinedTextField(
             value = estado.cloroLibre, onValueChange = viewModel::onCloroChange,
             label = { Text("Cloro libre (ppm)", fontWeight = FontWeight.Bold) },
+            supportingText = {
+                Text(
+                    estado.errores.cloro
+                        ?: "Entre 0 y 10; entero o decimal, máximo 2 decimales (ej.: 4 o 4,20)."
+                )
+            },
             leadingIcon = { Icon(Icons.Default.WaterDrop, contentDescription = null, tint = CorporateDarkBlue) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             isError = estado.errores.cloro != null,
@@ -151,6 +181,12 @@ fun RegistroMedicionScreen(
         OutlinedTextField(
             value = estado.ph, onValueChange = viewModel::onPhChange,
             label = { Text("pH", fontWeight = FontWeight.Bold) },
+            supportingText = {
+                Text(
+                    estado.errores.ph
+                        ?: "Entre 0 y 14; entero o decimal, máximo 2 decimales (ej.: 7 o 7,20)."
+                )
+            },
             leadingIcon = { Icon(Icons.Default.Science, contentDescription = null, tint = CorporateDarkBlue) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             isError = estado.errores.ph != null,
@@ -215,6 +251,7 @@ fun RegistroMedicionScreen(
                 )
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
+            enabled = !cargandoCatalogo && granjasServidor.isNotEmpty() && puntosServidor.isNotEmpty(),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryWaterBlue)
         ) {

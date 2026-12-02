@@ -185,4 +185,84 @@ class MedicionesApiTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun interpretaElCatalogoRealDePuntosDelBackend() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    [{
+                      "id": 31,
+                      "granjaId": 7,
+                      "granja": "Granja Norte",
+                      "codigo": "GN-P01",
+                      "ubicacion": "Bebedero principal",
+                      "galpon": "Galpón 1",
+                      "tipo": "BEBEDERO"
+                    }]
+                    """.trimIndent()
+                )
+        )
+        server.start()
+
+        try {
+            val api = Retrofit.Builder()
+                .baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MedicionesApi::class.java)
+
+            val puntos = api.listarPuntos()
+            val request = server.takeRequest()
+
+            assertEquals("/api/v1/catalogo/puntos", request.path)
+            assertEquals(31L, puntos.single().id)
+            assertEquals("Bebedero principal", puntos.single().ubicacion)
+            assertEquals("Galpón 1", puntos.single().galpon)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun interpretaGranjasConElContratoDelServicioDeMediciones() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    [{
+                      "id": 7,
+                      "codigo": "GN",
+                      "nombre": "Granja Norte"
+                    }]
+                    """.trimIndent()
+                )
+        )
+        server.start()
+
+        try {
+            val api = Retrofit.Builder()
+                .baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MedicionesApi::class.java)
+
+            val granjas = api.listarGranjas()
+            val request = server.takeRequest()
+
+            assertEquals("/api/v1/catalogo/granjas", request.path)
+            assertEquals(7L, granjas.single().id)
+            assertEquals("GN", granjas.single().codigo)
+            assertEquals("Granja Norte", granjas.single().nombre)
+        } finally {
+            server.shutdown()
+        }
+    }
 }

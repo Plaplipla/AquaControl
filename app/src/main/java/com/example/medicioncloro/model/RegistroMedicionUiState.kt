@@ -1,8 +1,8 @@
 package com.example.medicioncloro.model
 
 data class RegistroMedicionUiState(
-    val granjaId: Int = 0,
-    val puntoId: Int = 0,
+    val granjaId: Long = 0,
+    val puntoId: Long = 0,
     val cloroLibre: String = "",
     val ph: String = "",
     val temperatura: String = "",

@@ -13,7 +13,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.medicioncloro.data.EstadoMedicion
 import com.example.medicioncloro.data.Medicion
+import com.example.medicioncloro.data.remote.GranjaApiResponse
 import com.example.medicioncloro.model.*
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
 import com.example.medicioncloro.ui.screen.components.SincronizacionMedicionesCard
@@ -36,6 +36,10 @@ import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 @Composable
 fun MedicionesScreen(viewModel: MedicionViewModel, usuario: Usuario) {
     val todasLasMediciones by viewModel.mediciones.collectAsStateWithLifecycle()
+    val granjasServidor by viewModel.granjasServidor.collectAsStateWithLifecycle()
+    val puntosServidor by viewModel.puntosServidor.collectAsStateWithLifecycle()
+    val cargandoCatalogo by viewModel.cargandoCatalogo.collectAsStateWithLifecycle()
+    val errorCatalogo by viewModel.mensajeCatalogo.collectAsStateWithLifecycle()
     val medicionesVisibles = remember(todasLasMediciones, usuario.id, usuario.rol) {
         if (usuario.rol == Rol.OPERARIO) {
             todasLasMediciones.filter { it.registradoPorUserId == usuario.id }
@@ -48,18 +52,12 @@ fun MedicionesScreen(viewModel: MedicionViewModel, usuario: Usuario) {
             .groupBy { it.puntoId }
             .mapNotNull { (_, lista) -> lista.maxByOrNull { it.fechaHora } }
     }
-    val pendientesDeSync = todasLasMediciones.count {
+    val pendientesDeSync = todasLasMediciones.filter {
         !it.sincronizado && it.registradoPorUserId == usuario.id
     }
 
-    // Filtro P14
-    val granjasVisibles = if (usuario.rol == Rol.OPERARIO || usuario.rol == Rol.SUPERVISOR) {
-        viewModel.granjas.filter { it.id.toLong() in usuario.granjasAsignadas }
-    } else {
-        viewModel.granjas
-    }
-
-    var granjaSeleccionadaId by remember { mutableStateOf<Int?>(null) }
+    val granjasVisibles = granjasServidor
+    var granjaSeleccionadaId by remember { mutableStateOf<Long?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         SincronizacionMedicionesCard(
@@ -68,8 +66,30 @@ fun MedicionesScreen(viewModel: MedicionViewModel, usuario: Usuario) {
             usuario.nombre,
             pendientesDeSync
         )
+        if (cargandoCatalogo) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        errorCatalogo?.let {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(it, color = CorporateRed, modifier = Modifier.weight(1f))
+                TextButton(onClick = viewModel::cargarCatalogoServidor) {
+                    Text("Reintentar")
+                }
+            }
+        }
         Box(Modifier.weight(1f)) {
             if (granjaSeleccionadaId == null) {
+                if (!cargandoCatalogo && granjasVisibles.isEmpty() && errorCatalogo == null) {
+                    Text(
+                        "No hay granjas disponibles para este usuario.",
+                        color = CorporateTextGray,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
                 ListaGranjas(
                     granjas = granjasVisibles,
                     rol = usuario.rol,
@@ -77,7 +97,7 @@ fun MedicionesScreen(viewModel: MedicionViewModel, usuario: Usuario) {
                 )
             } else {
                 val granja = granjasVisibles.find { it.id == granjaSeleccionadaId }
-                val puntosDeGranja = viewModel.puntos
+                val puntosDeGranja = puntosServidor
                     .filter { it.granjaId == granjaSeleccionadaId }
                     .map { it.id }
                 val medicionesDeGranja = medicionesActuales.filter { it.puntoId in puntosDeGranja }
@@ -99,7 +119,11 @@ fun MedicionesScreen(viewModel: MedicionViewModel, usuario: Usuario) {
 }
 
 @Composable
-fun ListaGranjas(granjas: List<Granja>, rol: Rol, onGranjaClick: (Granja) -> Unit) {
+fun ListaGranjas(
+    granjas: List<GranjaApiResponse>,
+    rol: Rol,
+    onGranjaClick: (GranjaApiResponse) -> Unit
+) {
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         CorporateHeader(
             title = "Granjas",
@@ -133,11 +157,7 @@ fun ListaGranjas(granjas: List<Granja>, rol: Rol, onGranjaClick: (Granja) -> Uni
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(granja.nombre, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = CorporateTextDark)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = CorporateTextGray, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(granja.ubicacion, fontSize = 14.sp, color = CorporateTextGray)
-                            }
+                            Text("Código: ${granja.codigo}", fontSize = 14.sp, color = CorporateTextGray)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = CorporateTextGray)
                     }
@@ -149,7 +169,7 @@ fun ListaGranjas(granjas: List<Granja>, rol: Rol, onGranjaClick: (Granja) -> Uni
 
 @Composable
 fun DetalleMedicionesGranja(
-    granja: Granja,
+    granja: GranjaApiResponse,
     mediciones: List<Medicion>,
     viewModel: MedicionViewModel,
     rol: Rol, // <-- RECIBE EL ROL

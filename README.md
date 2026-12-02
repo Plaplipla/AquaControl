@@ -50,16 +50,16 @@ La pantalla de inicio de sesión usa `POST /api/v1/auth/login` del microservicio
 
 La base de datos correspondiente debe existir antes de arrancar cada servicio. Flyway aplica automáticamente las migraciones versionadas al iniciar: en una base existente sin historial, la registra como versión 1 y aplica las migraciones posteriores sin borrar datos. No ejecutes manualmente los scripts de migración ni borres `flyway_schema_history`. En el primer inicio de Usuarios y Acceso puedes crear la cuenta Jefatura `jefatura@empresa.cl` con contraseña `12345678`.
 
-La app conserva el JWT en memoria y lo envía como `Authorization: Bearer <token>` tanto a Usuarios y Acceso como a Mediciones. Al registrar una medición, primero se guarda en Room y luego se intenta enviar al backend. Si no hay conexión, queda pendiente para reintento; las claves idempotentes evitan duplicados. Al iniciar sesión, descarga las mediciones permitidas y el catálogo de granjas/puntos. Jefatura administra las asignaciones de granjas y puntos desde la pantalla de usuarios; los cambios de asignación requieren iniciar sesión de nuevo para renovar los claims del token.
+La app conserva el JWT en memoria y lo envía como `Authorization: Bearer <token>` tanto a Usuarios y Acceso como a Mediciones. Al registrar una medición, primero se guarda en Room y luego se intenta enviar al backend. Si no hay conexión, queda pendiente para reintento; las claves idempotentes evitan duplicados. Al iniciar sesión, descarga las mediciones permitidas y el catálogo de granjas/puntos. Jefatura administra las asignaciones de granjas y puntos desde la pantalla de usuarios; los cambios de asignación requieren iniciar sesión de nuevo para renovar los claims del token. No se generan mediciones de demostración al iniciar; las alertas, acciones correctivas y auditoría se consultan desde el servicio central. En esta versión, Room limpia una vez el historial ficticio local (mediciones, alertas y desviaciones); los registros nuevos se conservan offline hasta sincronizarse.
 
 Las alertas se leen del servidor. Operarios y Supervisores pueden registrar acciones correctivas; solo Supervisores pueden cerrar una alerta, indicando una medición normal posterior del mismo punto. Jefatura consulta los reportes en vivo con filtros por granja, punto y período y puede guardar su exportación PDF o Excel (XLSX) en el teléfono.
 
-El emulador Android accede a Usuarios y Acceso en `http://10.0.2.2:8082/` y a Mediciones en `http://10.0.2.2:8083/`. Para cambiar las direcciones base, configura las propiedades Gradle `aquacontrolApiBaseUrl` y `aquacontrolMedicionesApiBaseUrl`, por ejemplo:
+El emulador Android accede a ambos microservicios a través del Gateway en `http://10.0.2.2:8080/`. Para cambiar las direcciones base, configura las propiedades Gradle `aquacontrolApiBaseUrl` y `aquacontrolMedicionesApiBaseUrl`, por ejemplo:
 
 ```powershell
 .\gradlew.bat installDebug `
-  -PaquacontrolApiBaseUrl="http://192.168.1.20:8082/" `
-  -PaquacontrolMedicionesApiBaseUrl="http://192.168.1.20:8083/"
+  -PaquacontrolApiBaseUrl="http://192.168.1.20:8080/" `
+  -PaquacontrolMedicionesApiBaseUrl="http://192.168.1.20:8080/"
 ```
 
 En un teléfono físico reemplaza la IP de ejemplo por la IP local del computador. La configuración HTTP es solo para desarrollo local; usa HTTPS al desplegar los servicios. El token de acceso no se persiste; después de cerrar la app hay que iniciar sesión nuevamente. Las fotografías elegidas desde cámara o galería se envían al endpoint de evidencia de Mediciones al sincronizar la medición.

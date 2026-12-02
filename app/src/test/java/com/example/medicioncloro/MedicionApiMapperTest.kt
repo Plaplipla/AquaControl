@@ -63,4 +63,32 @@ class MedicionApiMapperTest {
         assertEquals(true, medicion.sincronizado)
         assertNotNull(medicion.clientRequestId)
     }
+
+    @Test
+    fun conservaIdsDePuntoQueSuperanElRangoDeInt() {
+        val puntoId = 3_000_000_000L
+        val respuesta = MedicionApiResponse(
+            id = 42,
+            puntoId = puntoId,
+            registradoPorUserId = 12,
+            cloroLibre = 4.2,
+            ph = 7.2,
+            temperatura = 18.5,
+            turbidez = 2.3,
+            fechaHora = "2026-11-30T10:30:00",
+            estado = "NORMAL",
+            observaciones = "",
+            evidenciaUri = null,
+            creadoEn = "2026-11-30T13:30:00Z"
+        )
+
+        val medicion = respuesta.toLocalMedicion(
+            localId = 7,
+            clientRequestId = null,
+            usuarioActualId = 12,
+            nombreUsuarioActual = "Operario"
+        )
+
+        assertEquals(puntoId, medicion.puntoId)
+    }
 }

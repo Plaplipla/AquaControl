@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.medicioncloro.data.remote.PuntoApiResponse
 import com.example.medicioncloro.data.remote.UsuarioCreateRequest
 import com.example.medicioncloro.data.remote.UsuarioResponse
 import com.example.medicioncloro.model.Rol
@@ -253,6 +254,9 @@ private fun UsuarioFormDialog(
     var activo by remember(usuario?.id) { mutableStateOf(usuario?.activo ?: true) }
     var rolMenuAbierto by remember { mutableStateOf(false) }
     var errorFormulario by remember { mutableStateOf<String?>(null) }
+    val puntosVisibles = puntosDeGranjasSeleccionadas(puntosDisponibles, granjas)
+    val puntosAsignadosValidos =
+        conservarPuntosDeGranjasSeleccionadas(puntosDisponibles, granjas, puntos)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -312,18 +316,28 @@ private fun UsuarioFormDialog(
                         Checkbox(
                             checked = granja.id in granjas,
                             onCheckedChange = { seleccionada ->
-                                granjas = if (seleccionada) granjas + granja.id
+                                val granjasActualizadas = if (seleccionada) granjas + granja.id
                                 else granjas - granja.id
+                                granjas = granjasActualizadas
+                                puntos = conservarPuntosDeGranjasSeleccionadas(
+                                    puntosDisponibles,
+                                    granjasActualizadas,
+                                    puntos
+                                )
                             }
                         )
                         Text("${granja.nombre} (${granja.codigo})")
                     }
                 }
                 Text("Puntos asignados", fontWeight = FontWeight.Bold)
-                if (puntosDisponibles.isEmpty()) {
+                if (granjas.isEmpty()) {
+                    Text("Selecciona una o más granjas para ver sus puntos.", color = CorporateTextGray)
+                } else if (puntosDisponibles.isEmpty()) {
                     Text("No hay puntos del catálogo disponibles.", color = CorporateRed)
+                } else if (puntosVisibles.isEmpty()) {
+                    Text("No hay puntos para las granjas seleccionadas.", color = CorporateTextGray)
                 }
-                puntosDisponibles.forEach { punto ->
+                puntosVisibles.forEach { punto ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = punto.id in puntos,
@@ -355,8 +369,10 @@ private fun UsuarioFormDialog(
                             errorFormulario = "La contraseña debe tener al menos 8 caracteres."
                         rol == Rol.OPERARIO && granjas.isEmpty() ->
                             errorFormulario = "Asigna al operario al menos una granja."
-                        rol == Rol.SUPERVISOR && puntos.isEmpty() ->
-                            errorFormulario = "Asigna al supervisor al menos un punto."
+                        rol == Rol.SUPERVISOR && granjas.isEmpty() ->
+                            errorFormulario = "Selecciona al menos una granja para mostrar sus puntos."
+                        rol == Rol.SUPERVISOR && puntosAsignadosValidos.isEmpty() ->
+                            errorFormulario = "Asigna al supervisor al menos un punto de las granjas seleccionadas."
                         else -> onSave(
                             UsuarioCreateRequest(
                                 nombre = nombre.trim(),
@@ -364,7 +380,7 @@ private fun UsuarioFormDialog(
                                 contrasena = contrasena,
                                 rol = rol.name,
                                 granjaIds = granjas.toList(),
-                                puntoIds = puntos.toList()
+                                puntoIds = puntosAsignadosValidos
                             ),
                             activo
                         )
@@ -391,3 +407,22 @@ private fun rolFromCode(code: String): Rol =
 
 private fun rolLabel(code: String): String =
     rolFromCode(code).etiqueta
+
+internal fun puntosDeGranjasSeleccionadas(
+    puntosDisponibles: List<PuntoApiResponse>,
+    granjaIds: Collection<Long>
+): List<PuntoApiResponse> {
+    val granjasSeleccionadas = granjaIds.toSet()
+    return puntosDisponibles.filter { it.granjaId in granjasSeleccionadas }
+}
+
+internal fun conservarPuntosDeGranjasSeleccionadas(
+    puntosDisponibles: List<PuntoApiResponse>,
+    granjaIds: Collection<Long>,
+    puntoIdsSeleccionados: Collection<Long>
+): List<Long> {
+    val puntosPermitidos = puntosDeGranjasSeleccionadas(puntosDisponibles, granjaIds)
+        .map { it.id }
+        .toSet()
+    return puntoIdsSeleccionados.filter { it in puntosPermitidos }
+}

@@ -1,5 +1,6 @@
 package com.example.medicioncloro.ui.viewmodel
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.medicioncloro.data.*
@@ -7,6 +8,7 @@ import com.example.medicioncloro.data.remote.AlertaApiResponse
 import com.example.medicioncloro.data.remote.GranjaApiResponse
 import com.example.medicioncloro.data.remote.MedicionApiResponse
 import com.example.medicioncloro.data.remote.PuntoApiResponse
+import com.example.medicioncloro.data.remote.etiqueta
 import com.example.medicioncloro.data.remote.ReporteMedicionesApiResponse
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,12 +28,6 @@ class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
     val mediciones: StateFlow<List<Medicion>> = repo.observarMediciones()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val alertas: StateFlow<List<Alerta>> = repo.observarAlertas()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val desviaciones: StateFlow<List<Desviacion>> = repo.observarDesviaciones()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     private val _granjasServidor = MutableStateFlow<List<GranjaApiResponse>>(emptyList())
     val granjasServidor = _granjasServidor.asStateFlow()
     private val _puntosServidor = MutableStateFlow<List<PuntoApiResponse>>(emptyList())
@@ -46,31 +42,30 @@ class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
     val mensajeServidor = _mensajeServidor.asStateFlow()
     private val _cargandoServidor = MutableStateFlow(false)
     val cargandoServidor = _cargandoServidor.asStateFlow()
+    private val _mensajeCatalogo = MutableStateFlow<String?>(null)
+    val mensajeCatalogo = _mensajeCatalogo.asStateFlow()
+    private val _cargandoCatalogo = MutableStateFlow(false)
+    val cargandoCatalogo = _cargandoCatalogo.asStateFlow()
     private val _archivoReporte = MutableStateFlow<ArchivoReporte?>(null)
     val archivoReporte = _archivoReporte.asStateFlow()
 
-    // Datos estáticos de granjas y puntos
-    val granjas = GranjaRepository.granjas
-    val puntos = GranjaRepository.puntos
-
-    init {
-        // Inserta los datos de prueba si la base de datos está vacía
-        viewModelScope.launch { repo.seedIfEmpty() }
-    }
-
     fun cargarCatalogoServidor() {
         viewModelScope.launch {
-            _cargandoServidor.value = true
-            _mensajeServidor.value = null
+            _cargandoCatalogo.value = true
+            _mensajeCatalogo.value = null
+            _granjasServidor.value = emptyList()
+            _puntosServidor.value = emptyList()
             try {
-                _granjasServidor.value = repo.obtenerGranjasServidor()
-                _puntosServidor.value = repo.obtenerPuntosServidor()
+                val granjas = repo.obtenerGranjasServidor()
+                val puntos = repo.obtenerPuntosServidor()
+                _granjasServidor.value = granjas
+                _puntosServidor.value = puntos
             } catch (error: HttpException) {
-                _mensajeServidor.value = "No se pudo cargar el catálogo (HTTP ${error.code()})."
+                _mensajeCatalogo.value = "No se pudo cargar el catálogo (HTTP ${error.code()})."
             } catch (_: IOException) {
-                _mensajeServidor.value = "No se pudo conectar con el catálogo de Mediciones."
+                _mensajeCatalogo.value = "No se pudo conectar con el catálogo de Mediciones."
             } finally {
-                _cargandoServidor.value = false
+                _cargandoCatalogo.value = false
             }
         }
     }
@@ -79,6 +74,7 @@ class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
         viewModelScope.launch {
             _cargandoServidor.value = true
             _mensajeServidor.value = null
+            _alertasServidor.value = emptyList()
             try {
                 _alertasServidor.value = repo.obtenerAlertasServidor()
             } catch (error: HttpException) {
@@ -213,24 +209,16 @@ class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
 
     // --- Funciones de utilidad ---
 
-    fun obtenerNombrePunto(puntoId: Int): String =
-        GranjaRepository.obtenerNombrePunto(puntoId)
+    fun obtenerNombrePunto(puntoId: Long): String =
+        _puntosServidor.value.firstOrNull { it.id == puntoId }
+            ?.etiqueta()
+            ?: "Punto #$puntoId"
 
     /** Obtiene solo la última medición de cada punto para el Dashboard (Estado Actual) */
     fun obtenerMedicionesActuales(): List<Medicion> {
         return mediciones.value
             .groupBy { it.puntoId }
             .map { (_, lista) -> lista.maxByOrNull { it.fechaHora }!! }
-    }
-
-    // --- Funciones de acción ---
-
-    fun marcarAlertaAtendida(alerta: Alerta) {
-        viewModelScope.launch { repo.marcarAlertaAtendida(alerta) }
-    }
-
-    fun actualizarDesviacion(desviacion: Desviacion) {
-        viewModelScope.launch { repo.actualizarDesviacion(desviacion) }
     }
 
     fun sincronizarMediciones(usuarioId: Long) {
@@ -252,42 +240,41 @@ class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
             val sincronizacion = repo.sincronizarMediciones(usuarioId)
             val actualizacion = repo.cargarMedicionesDesdeServidor(usuarioId, nombreUsuario)
             _estadoApi.value = EstadoApiMediciones(
-                mensaje = "${sincronizacion.mensaje} ${actualizacion.mensaje}",
+                mensaje = if (!sincronizacion.exitoso && actualizacion.exitoso) {
+                    "${sincronizacion.mensaje} Las mediciones existentes sí se actualizaron; la pendiente sigue guardada en el teléfono."
+                } else {
+                    "${sincronizacion.mensaje} ${actualizacion.mensaje}"
+                },
                 error = !sincronizacion.exitoso || !actualizacion.exitoso
             )
         }
     }
 
-    /**
-     * Resuelve una desviación guardando una nueva medición con los 4 parámetros.
-     */
-    fun resolverDesviacion(
-        desviacion: Desviacion,
-        cloro: Double,
-        ph: Double,
-        temperatura: Double,
-        turbidez: Double,
-        supervisor: String,
-        supervisorUserId: Long
-    ) {
+    fun guardarCorreccionMedicionPendiente(usuarioId: Long, medicion: Medicion) {
+        if (_estadoApi.value.trabajando) return
         viewModelScope.launch {
-            // Buscamos la medición original para obtener el puntoId
-            val medicionOriginal = mediciones.value.find { it.id == desviacion.medicionId }
-            val puntoId = medicionOriginal?.puntoId ?: 1 // Fallback por seguridad
-
-            repo.resolverDesviacionConMedicion(
-                desviacion = desviacion,
-                nuevoCloro = cloro,
-                nuevoPh = ph,
-                nuevaTemperatura = temperatura,
-                nuevaTurbidez = turbidez,
-                supervisorNombre = supervisor,
-                supervisorUserId = supervisorUserId,
-                puntoId = puntoId
-            )
-            sincronizarYActualizarMediciones(supervisorUserId, supervisor)
+            _estadoApi.value = EstadoApiMediciones(trabajando = true)
+            try {
+                val actualizada = repo.actualizarMedicionPendiente(usuarioId, medicion)
+                _estadoApi.value = if (actualizada) {
+                    EstadoApiMediciones(
+                        mensaje = "Cambios guardados en el teléfono. Pulsa Sincronizar para reenviar la medición."
+                    )
+                } else {
+                    EstadoApiMediciones(
+                        mensaje = "No se guardaron los cambios: la medición ya no está pendiente o no pertenece a esta cuenta.",
+                        error = true
+                    )
+                }
+            } catch (error: SQLiteException) {
+                _estadoApi.value = EstadoApiMediciones(
+                    mensaje = "No se pudieron guardar los cambios en el teléfono: ${error.message ?: "error de almacenamiento"}.",
+                    error = true
+                )
+            }
         }
     }
+
 }
 
 data class ArchivoReporte(

@@ -35,6 +35,36 @@ interface MedicionDao {
     @Query("UPDATE mediciones SET sincronizado = 1, idServidor = :idServidor WHERE id = :id AND registradoPorUserId = :usuarioId")
     suspend fun marcarSincronizada(id: Int, usuarioId: Long, idServidor: Long): Int
 
+    @Query(
+        """
+        UPDATE mediciones SET
+            puntoId = :puntoId,
+            fechaHora = :fechaHora,
+            cloroLibre = :cloroLibre,
+            ph = :ph,
+            temperatura = :temperatura,
+            turbidez = :turbidez,
+            estado = :estado,
+            observaciones = :observaciones,
+            evidenciaUri = :evidenciaUri,
+            fechaHoraEnChile = 1
+        WHERE id = :id AND registradoPorUserId = :usuarioId AND sincronizado = 0
+        """
+    )
+    suspend fun actualizarPendiente(
+        id: Int,
+        usuarioId: Long,
+        puntoId: Long,
+        fechaHora: String,
+        cloroLibre: Double,
+        ph: Double,
+        temperatura: Double,
+        turbidez: Double,
+        estado: String,
+        observaciones: String,
+        evidenciaUri: String?
+    ): Int
+
     @Query("SELECT * FROM mediciones WHERE idServidor = :idServidor LIMIT 1")
     suspend fun buscarPorIdServidor(idServidor: Long): Medicion?
 }

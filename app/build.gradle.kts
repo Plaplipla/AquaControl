@@ -6,10 +6,10 @@ plugins {
 }
 
 val apiBaseUrl = providers.gradleProperty("aquacontrolApiBaseUrl")
-    .orElse("http://10.0.2.2:8082/")
+    .orElse("http://10.0.2.2:8080/")
     .get()
 val medicionesApiBaseUrl = providers.gradleProperty("aquacontrolMedicionesApiBaseUrl")
-    .orElse("http://10.0.2.2:8083/")
+    .orElse("http://10.0.2.2:8080/")
     .get()
 
 android {

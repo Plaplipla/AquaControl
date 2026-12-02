@@ -61,6 +61,13 @@ data class PuntoApiResponse(
     val tipo: String
 )
 
+fun PuntoApiResponse.etiqueta(): String {
+    val descripcion = ubicacion?.trim()?.takeIf {
+        it.isNotEmpty() && !it.equals("null", ignoreCase = true)
+    }
+    return descripcion?.let { "$codigo · $it" } ?: codigo
+}
+
 data class ReportePuntoApiResponse(
     val puntoId: Long,
     val codigoPunto: String,

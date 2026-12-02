@@ -51,7 +51,12 @@ import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlertasScreen(viewModel: MedicionViewModel, usuario: Usuario) {
+fun AlertasScreen(
+    viewModel: MedicionViewModel,
+    usuario: Usuario,
+    titulo: String = "Alertas",
+    subtitulo: String = "Alertas y acciones correctivas sincronizadas con Mediciones"
+) {
     val alertas by viewModel.alertasServidor.collectAsStateWithLifecycle()
     val puntos by viewModel.puntosServidor.collectAsStateWithLifecycle()
     val mensaje by viewModel.mensajeServidor.collectAsStateWithLifecycle()
@@ -68,8 +73,8 @@ fun AlertasScreen(viewModel: MedicionViewModel, usuario: Usuario) {
 
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         CorporateHeader(
-            title = "Alertas",
-            subtitle = "Alertas y acciones correctivas sincronizadas con Mediciones",
+            title = titulo,
+            subtitle = subtitulo,
             lineColor = getRoleColor(usuario.rol)
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

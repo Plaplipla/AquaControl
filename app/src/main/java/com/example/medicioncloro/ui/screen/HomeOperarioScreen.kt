@@ -33,13 +33,13 @@ fun HomeOperarioScreen(
     onIrAAlertas: () -> Unit
 ) {
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
-    val alertas by viewModel.alertas.collectAsStateWithLifecycle()
+    val alertas by viewModel.alertasServidor.collectAsStateWithLifecycle()
 
     val misMediciones = mediciones.filter { it.registradoPorUserId == usuario.id }
-    val pendientesDeSync = misMediciones.count { !it.sincronizado }
-    val idsMisMediciones = misMediciones.map { it.id }.toSet()
+    val pendientesDeSync = misMediciones.filter { !it.sincronizado }
+    val idsMisMediciones = misMediciones.mapNotNull { it.idServidor }.toSet()
     val alertasActivas = alertas.count {
-        !it.atendida && it.medicionId in idsMisMediciones
+        it.estado != "CERRADA" && it.medicionId in idsMisMediciones
     }
 
     val colorMedicionesBg = Color(0xFFE3F2FD)

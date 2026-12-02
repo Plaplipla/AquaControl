@@ -34,11 +34,16 @@ fun AppNavigation(
 ) {
     val navController = rememberNavController()
     val usuario by sessionVM.usuario.collectAsStateWithLifecycle()
+    val granjasServidor by medicionVM.granjasServidor.collectAsStateWithLifecycle()
+    val puntosServidor by medicionVM.puntosServidor.collectAsStateWithLifecycle()
+    val cargandoCatalogo by medicionVM.cargandoCatalogo.collectAsStateWithLifecycle()
+    val mensajeCatalogo by medicionVM.mensajeCatalogo.collectAsStateWithLifecycle()
     if (usuario == null) return
 
     LaunchedEffect(usuario!!.id) {
         medicionVM.sincronizarYActualizarMediciones(usuario!!.id, usuario!!.nombre)
         medicionVM.cargarCatalogoServidor()
+        medicionVM.cargarAlertasServidor()
     }
 
     val rol = usuario!!.rol
@@ -188,6 +193,11 @@ fun AppNavigation(
                             viewModel = registroVM,
                             nombreOperario = usuario!!.nombre,
                             usuarioId = usuario!!.id,
+                            granjasServidor = granjasServidor,
+                            puntosServidor = puntosServidor,
+                            cargandoCatalogo = cargandoCatalogo,
+                            errorCatalogo = mensajeCatalogo,
+                            onRecargarCatalogo = medicionVM::cargarCatalogoServidor,
                             onGuardado = {
                                 medicionVM.sincronizarYActualizarMediciones(
                                     usuario!!.id,
@@ -204,12 +214,16 @@ fun AppNavigation(
                     }
                 }
                 composable(AppRoutes.ALERTAS) {
-                    LaunchedEffect(Unit) { medicionVM.cargarCatalogoServidor() }
                     AlertasScreen(medicionVM, usuario!!)
                 }
                 composable(AppRoutes.DESVIACIONES) {
                     if (rol == Rol.SUPERVISOR) {
-                        GestionDesviacionesScreen(medicionVM, usuario!!.nombre, usuario!!.id)
+                        AlertasScreen(
+                            viewModel = medicionVM,
+                            usuario = usuario!!,
+                            titulo = "Desviaciones",
+                            subtitulo = "Alertas y acciones correctivas del servicio"
+                        )
                     } else {
                         AccesoDenegadoScreen(rol) { navController.popBackStack() }
                     }

@@ -36,8 +36,7 @@ fun HomeSupervisorScreen(
     onIrAHistorico: () -> Unit
 ) {
     val todasLasMediciones by viewModel.mediciones.collectAsStateWithLifecycle()
-    val alertas by viewModel.alertas.collectAsStateWithLifecycle()
-    val desviaciones by viewModel.desviaciones.collectAsStateWithLifecycle()
+    val alertas by viewModel.alertasServidor.collectAsStateWithLifecycle()
 
     val medicionesActuales = remember(todasLasMediciones) { viewModel.obtenerMedicionesActuales() }
 
@@ -45,9 +44,8 @@ fun HomeSupervisorScreen(
     val criticos = medicionesActuales.count { it.estado == EstadoMedicion.CRITICO }
     val advertencias = medicionesActuales.count { it.estado == EstadoMedicion.ADVERTENCIA }
 
-    val pendientes = desviaciones.count { it.estado != "RESUELTA" }
-    val alertasActivas = alertas.count { !it.atendida }
-    val pendientesDeSync = todasLasMediciones.count {
+    val alertasActivas = alertas.count { it.estado != "CERRADA" }
+    val pendientesDeSync = todasLasMediciones.filter {
         !it.sincronizado && it.registradoPorUserId == usuario.id
     }
 
@@ -136,7 +134,7 @@ fun HomeSupervisorScreen(
         CorporateActionCard(
             icon = Icons.Default.Assignment,
             title = "Gestionar Desviaciones",
-            subtitle = "Valida y cierra desviaciones registradas",
+            subtitle = "$alertasActivas alertas abiertas · gestiona acciones correctivas",
             onClick = onIrADesviaciones,
             containerColor = colorDesviacionesBg,
             contentColor = colorDesviacionesText,

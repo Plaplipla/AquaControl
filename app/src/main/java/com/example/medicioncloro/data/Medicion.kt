@@ -17,7 +17,7 @@ enum class EstadoMedicion { NORMAL, ADVERTENCIA, CRITICO }
 )
 data class Medicion(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val puntoId: Int,
+    val puntoId: Long,
     val cloroLibre: Double,
     val ph: Double,
     val temperatura: Double,
@@ -27,6 +27,7 @@ data class Medicion(
     val observaciones: String = "",
     val registradoPor: String = "",
     val evidenciaUri: String? = null,
+    val fechaHoraEnChile: Boolean = true,
     val sincronizado: Boolean = false,
     @ColumnInfo(defaultValue = "''")
     val clientRequestId: String = UUID.randomUUID().toString(),
