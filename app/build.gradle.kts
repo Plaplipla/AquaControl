@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.kotlin.android)
+    // Se eliminó alias(libs.plugins.kotlin.android) porque AGP 9+ ya incluye Kotlin
 }
 
 val apiBaseUrl = providers.gradleProperty("aquacontrolApiBaseUrl")
@@ -51,8 +51,13 @@ android {
         compose = true
         buildConfig = true
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    // Se eliminó kotlinOptions de aquí
+}
+
+// Nueva forma de configurar el JVM Target para el Kotlin integrado de AGP 9+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

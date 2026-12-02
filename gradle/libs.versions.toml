@@ -1,13 +1,13 @@
 [versions]
-agp = "8.7.3"
-kotlin = "2.1.0"
-ksp = "2.1.0-1.0.29"
+agp = "9.3.0"
+kotlin = "2.3.10"  # Actualizado
+ksp = "2.3.6"
 coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2024.12.01"
 navigation = "2.8.5"
-room = "2.6.1"
+room = "2.8.5" # Actualizado de 2.6.1
 datastore = "1.1.1"
 coil = "2.7.0"
 material3WindowSize = "1.3.1"
@@ -51,4 +51,3 @@ okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver",
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
