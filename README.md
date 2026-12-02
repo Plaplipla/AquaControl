@@ -72,13 +72,15 @@ Valores base predeterminados:
 |---|---|---|
 | `aquacontrolApiBaseUrl` | `http://10.0.2.2:8080/` | Usuarios y Acceso |
 | `aquacontrolMedicionesApiBaseUrl` | `http://10.0.2.2:8080/` | Mediciones y rutas de catálogo/alertas |
+| `aquacontrolClimaApiBaseUrl` | `https://api.open-meteo.com/` | API de clima (Open-Meteo) |
 
 `10.0.2.2` apunta al computador anfitrión desde el emulador Android Studio. Para un teléfono físico, reemplázalo por la IP local del computador, manteniendo la barra `/` al final. Puedes pasar las URLs al compilar o instalar:
 
 ```powershell
 .\gradlew.bat installDebug `
   -PaquacontrolApiBaseUrl="http://192.168.1.20:8080/" `
-  -PaquacontrolMedicionesApiBaseUrl="http://192.168.1.20:8080/"
+  -PaquacontrolMedicionesApiBaseUrl="http://192.168.1.20:8080/" `
+  -PaquacontrolClimaApiBaseUrl="https://api.open-meteo.com/"
 ```
 
 El tráfico HTTP sin cifrar está habilitado únicamente en la variante `debug`; la variante `release` lo deshabilita. Usa HTTPS para cualquier despliegue. No incluyas secretos del backend ni credenciales de administración en la aplicación.
