@@ -11,6 +11,9 @@ val apiBaseUrl = providers.gradleProperty("aquacontrolApiBaseUrl")
 val medicionesApiBaseUrl = providers.gradleProperty("aquacontrolMedicionesApiBaseUrl")
     .orElse("http://10.0.2.2:8080/")
     .get()
+val climaApiBaseUrl = providers.gradleProperty("aquacontrolClimaApiBaseUrl")
+    .orElse("https://api.open-meteo.com/")
+    .get()
 
 android {
     namespace = "com.example.medicioncloro"
@@ -24,6 +27,7 @@ android {
         versionName = "1.0"
         buildConfigField("String", "AQUACONTROL_API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "AQUACONTROL_MEDICIONES_API_BASE_URL", "\"$medicionesApiBaseUrl\"")
+        buildConfigField("String", "AQUACONTROL_CLIMA_API_BASE_URL", "\"$climaApiBaseUrl\"")
     }
 
     buildTypes {

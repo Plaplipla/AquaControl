@@ -22,6 +22,20 @@ object ApiClient {
             .create(MedicionesApi::class.java)
     }
 
+    val granjasApi: GranjasApi by lazy {
+        crearRetrofit(BuildConfig.AQUACONTROL_API_BASE_URL)
+            .create(GranjasApi::class.java)
+    }
+
+    // API externa Open-Meteo: sin interceptor, para no enviar el token a terceros.
+    val climaApi: ClimaApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.AQUACONTROL_CLIMA_API_BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ClimaApi::class.java)
+    }
+
     private fun crearRetrofit(baseUrl: String): Retrofit =
         Retrofit.Builder()
             .baseUrl(baseUrl)

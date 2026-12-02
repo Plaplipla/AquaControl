@@ -10,6 +10,7 @@ import com.example.medicioncloro.data.remote.MedicionApiResponse
 import com.example.medicioncloro.data.remote.PuntoApiResponse
 import com.example.medicioncloro.data.remote.etiqueta
 import com.example.medicioncloro.data.remote.ReporteMedicionesApiResponse
+import com.example.medicioncloro.model.Clima
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -19,7 +20,10 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import retrofit2.HttpException
 
-class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
+class MedicionViewModel(
+    private val repo: MedicionRepository,
+    private val climaRepository: ClimaRepository
+) : ViewModel() {
 
     private val _estadoApi = kotlinx.coroutines.flow.MutableStateFlow(EstadoApiMediciones())
     val estadoApi: StateFlow<EstadoApiMediciones> = _estadoApi
@@ -48,6 +52,31 @@ class MedicionViewModel(private val repo: MedicionRepository) : ViewModel() {
     val cargandoCatalogo = _cargandoCatalogo.asStateFlow()
     private val _archivoReporte = MutableStateFlow<ArchivoReporte?>(null)
     val archivoReporte = _archivoReporte.asStateFlow()
+    private val _climaGranja = MutableStateFlow<Clima?>(null)
+    val climaGranja = _climaGranja.asStateFlow()
+    private val _cargandoClima = MutableStateFlow(false)
+    val cargandoClima = _cargandoClima.asStateFlow()
+    private val _mensajeClima = MutableStateFlow<String?>(null)
+    val mensajeClima = _mensajeClima.asStateFlow()
+
+    fun cargarClima(granjaId: Long) {
+        viewModelScope.launch {
+            _cargandoClima.value = true
+            _mensajeClima.value = null
+            _climaGranja.value = null
+            try {
+                _climaGranja.value = climaRepository.climaDeGranja(granjaId)
+            } catch (error: HttpException) {
+                _mensajeClima.value = "No se pudo cargar el clima (HTTP ${error.code()})."
+            } catch (_: IOException) {
+                _mensajeClima.value = "No se pudo conectar con la API de clima."
+            } catch (error: IllegalStateException) {
+                _mensajeClima.value = error.message ?: "La granja no tiene coordenadas registradas."
+            } finally {
+                _cargandoClima.value = false
+            }
+        }
+    }
 
     fun cargarCatalogoServidor() {
         viewModelScope.launch {

@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicioncloro.data.AuthRepository
 import com.example.medicioncloro.data.AppDatabase
+import com.example.medicioncloro.data.ClimaRepository
 import com.example.medicioncloro.data.MedicionRepository
 import com.example.medicioncloro.data.PreferenciasRepository
 import com.example.medicioncloro.data.remote.ApiClient
@@ -35,7 +36,10 @@ class MainActivity : ComponentActivity() {
             this
         )
     }
-    private val factory by lazy { ViewModelFactory(medicionRepo, prefs, authRepo) }
+    private val climaRepo by lazy {
+        ClimaRepository(ApiClient.granjasApi, ApiClient.climaApi)
+    }
+    private val factory by lazy { ViewModelFactory(medicionRepo, prefs, authRepo, climaRepo) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

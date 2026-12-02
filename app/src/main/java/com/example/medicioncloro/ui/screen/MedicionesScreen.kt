@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -192,6 +193,18 @@ fun DetalleMedicionesGranja(
             lineColor = getRoleColor(rol) // <-- AQUÍ YA FUNCIONA
         )
 
+        val clima by viewModel.climaGranja.collectAsStateWithLifecycle()
+        val cargandoClima by viewModel.cargandoClima.collectAsStateWithLifecycle()
+        val mensajeClima by viewModel.mensajeClima.collectAsStateWithLifecycle()
+
+        LaunchedEffect(granja.id) { viewModel.cargarClima(granja.id) }
+
+        TarjetaClima(
+            clima = clima,
+            cargando = cargandoClima,
+            mensajeError = mensajeClima
+        )
+
         if (mediciones.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                 Text("No hay mediciones registradas en esta granja.", color = CorporateTextGray)
@@ -204,6 +217,50 @@ fun DetalleMedicionesGranja(
                 items(mediciones) { m ->
                     MedicionCard(m, viewModel.obtenerNombrePunto(m.puntoId))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun TarjetaClima(
+    clima: Clima?,
+    cargando: Boolean,
+    mensajeError: String?
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(CorporateLightBlue, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.WbSunny, contentDescription = null, tint = CorporateDarkBlue, modifier = Modifier.size(32.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            when {
+                cargando -> Text("Consultando el clima actual…", color = CorporateTextGray, fontSize = 14.sp)
+                clima != null -> Column {
+                    Text("Clima actual (Open-Meteo)", fontSize = 12.sp, color = CorporateTextGray)
+                    Text(
+                        "${formatearTemp(clima.temperatura)} · ${clima.humedad}% de humedad",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = CorporateTextDark
+                    )
+                    Text(clima.descripcion, fontSize = 14.sp, color = CorporateTextGray)
+                }
+                mensajeError != null -> Text(mensajeError, color = CorporateRed, fontSize = 14.sp)
+                else -> Text("Sin datos de clima.", color = CorporateTextGray, fontSize = 14.sp)
             }
         }
     }
