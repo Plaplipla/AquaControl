@@ -1,60 +1,79 @@
-# 🧪 AquaControl - Medición de Cloro en Línea
+# AquaControl — Medición de Cloro en Línea
 
-**Asignatura:** DSY1105 - Desarrollo de Aplicaciones Móviles  
-**Evaluación:** Parcial 2 (Encargo)  
+**Asignatura:** Desarrollo de Aplicaciones Móviles
+
 **Integrantes:**
-* Cristóbal Zúñiga
-* Valeria Rodríguez
+- Cristóbal Zúñiga
+- Valeria Rodríguez
+- William Zamorano
 
-## 📝 Descripción del Proyecto
-AquaControl es una aplicación móvil nativa para Android diseñada para digitalizar la medición y el monitoreo de la calidad del agua (cloro libre, pH, temperatura y turbidez) en granjas avícolas. La aplicación reemplaza el uso de planillas de papel o Excel, permitiendo a los operarios registrar mediciones en terreno (incluso sin conexión a internet) y a los supervisores/jefaturas gestionar desviaciones, alertas y reportes de manera centralizada.
+## Descripción
 
-## 🚀 Funcionalidades Principales
+AquaControl es una aplicación nativa para Android que digitaliza el monitoreo de la calidad del agua en granjas avícolas. Permite registrar cloro libre, pH, temperatura y turbidez, adjuntar evidencia, consultar alertas y revisar reportes. La aplicación trabaja con un backend de microservicios y conserva las mediciones localmente para permitir su sincronización cuando no hay conexión.
 
-* **Sistema de Roles Diferenciados:**
-    * **Operario:** Registra mediciones manuales, adjunta evidencia fotográfica y ve solo sus granjas asignadas.
-    * **Supervisor:** Monitorea puntos, atiende alertas críticas y gestiona desviaciones (validando que los nuevos niveles de agua estén dentro del rango permitido).
-    * **Jefatura:** Consulta reportes consolidados, gráficos comparativos, historial global (24h, 7d, 30d) y auditoría de acciones correctivas.
-* **Persistencia y Modo Offline:** Utiliza la base de datos Room (SQLite) para almacenar la información localmente. Si no hay internet, los datos se guardan como "Pendientes" y se pueden sincronizar con un botón.
-* **Recursos Nativos:** Integración con Cámara y Galería para adjuntar evidencia fotográfica a las mediciones y resoluciones.
-* **Formularios Validados:** Validación estricta de rangos químicos (Cloro 3.0 - 5.0 ppm, pH 6.5 - 8.0) antes de permitir cerrar una desviación.
-* **Diseño UI/UX:** Interfaz moderna con Jetpack Compose, animaciones de retroalimentación, tema personalizado y diseño adaptable.
+## Funcionalidades
 
-## 🛠️ Tecnologías y Arquitectura
+- **Operario:** consulta las granjas asignadas, registra mediciones y adjunta evidencia fotográfica.
+- **Supervisor:** consulta puntos y alertas de su ámbito, registra acciones correctivas y solicita el cierre de alertas tras una medición NORMAL posterior del mismo punto.
+- **Jefatura:** administra usuarios y asignaciones, consulta reportes con filtros y descarga exportaciones PDF y Excel (XLSX).
+- **Trabajo sin conexión:** Room almacena mediciones pendientes de sincronización; la app intenta enviarlas al backend y usa identificadores idempotentes para evitar duplicados al reintentar.
+- **Catálogo y clima:** consulta granjas y puntos desde el backend y presenta información meteorológica asociada a las coordenadas de las granjas mediante la API externa integrada.
 
-* **Lenguaje:** Kotlin
-* **Interfaz Gráfica:** Jetpack Compose + Material 3
-* **Arquitectura:** MVVM (Model-View-ViewModel)
-* **Base de Datos Local:** Room (SQLite)
-* **Navegación:** Navigation Compose
-* **Gestión de Estado:** StateFlow y Corrutinas
-* **Comunicación con backend:** Retrofit y Gson para autenticación, perfil, gestión de usuarios y sincronización de mediciones con JWT.
-* **Preferencias locales:** DataStore Preferences para notificaciones; el JWT se mantiene solo en memoria.
+## Tecnologías y arquitectura
 
-## 💻 Requisitos e Instalación
+- Kotlin, Jetpack Compose y Material 3.
+- MVVM, con estado reactivo usando StateFlow y corrutinas.
+- Room/SQLite para datos locales y DataStore Preferences para preferencias.
+- Retrofit y Gson para las API REST.
+- Navigation Compose para navegación.
+- Autenticación con JWT: el token se conserva en memoria y se envía en el encabezado `Authorization: Bearer <token>`.
 
-Para ejecutar este proyecto localmente, necesitas:
-* **Android Studio** (Versión Hedgehog 2023.1.1 o superior recomendada).
-* **JDK 17** configurado en Android Studio.
-* Un emulador de Android (API 24 o superior) o un dispositivo físico.
+## Requisitos
 
-### Pasos para ejecutar:
-1. Clona este repositorio con el comando de git clone.
-2. Abre el proyecto en Android Studio.
-3. Espera a que Gradle sincronice todas las dependencias.
-4. Ejecuta la aplicación presionando el botón **Run (▶️)**.
+- Android Studio.
+- JDK 17.
+- Android SDK 35 para compilar; la aplicación admite Android API 24 o superior.
+- Emulador Android o dispositivo físico.
+- Backend AquaControl levantado para probar inicio de sesión y funciones remotas.
 
-## 🔑 Conexión con los microservicios
+## Abrir y ejecutar
 
-La pantalla de inicio de sesión usa `POST /api/v1/auth/login` del microservicio Usuarios y Acceso. Inicia XAMPP y ejecuta `.\run-local.ps1` en `usuarios-acceso` y `mediciones` (cada servicio en su propia terminal). Ambos deben compartir `JWT_SECRET`.
+1. Clona el repositorio y ábrelo en Android Studio.
+2. Espera a que termine la sincronización de Gradle.
+3. Inicia un emulador o conecta un dispositivo con depuración USB.
+4. Ejecuta la configuración `app` con **Run**.
 
-La base de datos correspondiente debe existir antes de arrancar cada servicio. Flyway aplica automáticamente las migraciones versionadas al iniciar: en una base existente sin historial, la registra como versión 1 y aplica las migraciones posteriores sin borrar datos. No ejecutes manualmente los scripts de migración ni borres `flyway_schema_history`. En el primer inicio de Usuarios y Acceso puedes crear la cuenta Jefatura `jefatura@empresa.cl` con contraseña `12345678`.
+También puedes compilar e instalar la variante de desarrollo desde PowerShell, en la raíz del proyecto:
 
-La app conserva el JWT en memoria y lo envía como `Authorization: Bearer <token>` tanto a Usuarios y Acceso como a Mediciones. Al registrar una medición, primero se guarda en Room y luego se intenta enviar al backend. Si no hay conexión, queda pendiente para reintento; las claves idempotentes evitan duplicados. Al iniciar sesión, descarga las mediciones permitidas y el catálogo de granjas/puntos. Jefatura administra las asignaciones de granjas y puntos desde la pantalla de usuarios; los cambios de asignación requieren iniciar sesión de nuevo para renovar los claims del token. No se generan mediciones de demostración al iniciar; las alertas, acciones correctivas y auditoría se consultan desde el servicio central. En esta versión, Room limpia una vez el historial ficticio local (mediciones, alertas y desviaciones); los registros nuevos se conservan offline hasta sincronizarse.
+```powershell
+.\gradlew.bat assembleDebug
+.\gradlew.bat installDebug
+```
 
-Las alertas se leen del servidor. Operarios y Supervisores pueden registrar acciones correctivas; solo Supervisores pueden cerrar una alerta, indicando una medición normal posterior del mismo punto. Jefatura consulta los reportes en vivo con filtros por granja, punto y período y puede guardar su exportación PDF o Excel (XLSX) en el teléfono.
+El APK de desarrollo se genera en `app/build/outputs/apk/debug/`.
 
-El emulador Android accede a ambos microservicios a través del Gateway en `http://10.0.2.2:8080/`. Para cambiar las direcciones base, configura las propiedades Gradle `aquacontrolApiBaseUrl` y `aquacontrolMedicionesApiBaseUrl`, por ejemplo:
+## Conexión con el backend
+
+La app consume los servicios de negocio a través del API Gateway; no se conecta directamente a las bases de datos. Para trabajar localmente, inicia MariaDB/MySQL y los microservicios siguiendo el README general del repositorio backend. Espera a que Eureka registre los servicios y luego inicia el Gateway en el puerto `8080`.
+
+La pantalla de inicio de sesión usa `POST /api/v1/auth/login`. Tras autenticarse, la aplicación envía el JWT a Usuarios y Acceso, Mediciones y Alertas. También consume las rutas de catálogo, usuarios y reportes configuradas en el Gateway. Las alertas, acciones correctivas y reportes se consultan desde los servicios backend; las exportaciones se descargan en el dispositivo.
+
+Para el primer inicio local, el script de `usuarios-acceso` permite crear la cuenta Jefatura de desarrollo:
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Jefatura inicial | `jefatura@empresa.cl` | `12345678` |
+
+Estas son credenciales públicas de desarrollo local.
+
+Valores base predeterminados:
+
+| Propiedad Gradle | Valor predeterminado | Servicio |
+|---|---|---|
+| `aquacontrolApiBaseUrl` | `http://10.0.2.2:8080/` | Usuarios y Acceso |
+| `aquacontrolMedicionesApiBaseUrl` | `http://10.0.2.2:8080/` | Mediciones y rutas de catálogo/alertas |
+
+`10.0.2.2` apunta al computador anfitrión desde el emulador Android Studio. Para un teléfono físico, reemplázalo por la IP local del computador, manteniendo la barra `/` al final. Puedes pasar las URLs al compilar o instalar:
 
 ```powershell
 .\gradlew.bat installDebug `
@@ -62,9 +81,29 @@ El emulador Android accede a ambos microservicios a través del Gateway en `http
   -PaquacontrolMedicionesApiBaseUrl="http://192.168.1.20:8080/"
 ```
 
-En un teléfono físico reemplaza la IP de ejemplo por la IP local del computador. La configuración HTTP es solo para desarrollo local; usa HTTPS al desplegar los servicios. El token de acceso no se persiste; después de cerrar la app hay que iniciar sesión nuevamente. Las fotografías elegidas desde cámara o galería se envían al endpoint de evidencia de Mediciones al sincronizar la medición.
+El tráfico HTTP sin cifrar está habilitado únicamente en la variante `debug`; la variante `release` lo deshabilita. Usa HTTPS para cualquier despliegue. No incluyas secretos del backend ni credenciales de administración en la aplicación.
+
+## Pruebas
+
+Ejecuta las pruebas unitarias locales con:
+
+```powershell
+.\gradlew.bat test
+```
+
+Las pruebas instrumentadas requieren un emulador o dispositivo conectado:
+
+```powershell
+.\gradlew.bat connectedAndroidTest
+```
+
+## Estructura principal
+
+- `app/src/main/java/com/example/medicioncloro/`: código Kotlin de la aplicación.
+- `app/src/main/java/com/example/medicioncloro/data/remote/`: clientes Retrofit y modelos de API.
+- `app/src/main/java/com/example/medicioncloro/data/`: persistencia local y repositorios.
+- `app/src/main/AndroidManifest.xml`: configuración y permisos de Android.
+- `gradle/libs.versions.toml`: versiones de plugins y dependencias.
 
 ---
-*Proyecto desarrollado para la asignatura DSY1105 de la Escuela de Informática y Telecomunicaciones.*
-
----
+Proyecto desarrollado para la asignatura Desarrollo de Aplicaciones Móviles de la Escuela de Informática y Telecomunicaciones.
