@@ -44,4 +44,32 @@ class MedicionNumberValidationTest {
         assertEquals(4.2, valido.valor!!, 0.0)
         assertEquals("Máximo 2 decimales", invalido.error)
     }
+
+    @Test
+    fun dejaEnNullUnCampoOpcionalVacio() {
+        val resultado = validarNumeroMedicion(
+            texto = "",
+            requerido = false,
+            minimo = -50.0,
+            maximo = 100.0,
+            maxDecimales = 2,
+            mensajeRango = "Fuera de rango"
+        )
+
+        assertNull(resultado.valor)
+        assertNull(resultado.error)
+    }
+
+    @Test
+    fun aceptaSoloElRangoNormalEnLaCorreccionDeCloro() {
+        val minimo = validarNumeroMedicion("3.00", true, 3.0, 5.0, 2, "Fuera del rango normal")
+        val maximo = validarNumeroMedicion("5.00", true, 3.0, 5.0, 2, "Fuera del rango normal")
+        val bajo = validarNumeroMedicion("2.99", true, 3.0, 5.0, 2, "Fuera del rango normal")
+        val alto = validarNumeroMedicion("5.01", true, 3.0, 5.0, 2, "Fuera del rango normal")
+
+        assertNull(minimo.error)
+        assertNull(maximo.error)
+        assertEquals("Fuera del rango normal", bajo.error)
+        assertEquals("Fuera del rango normal", alto.error)
+    }
 }

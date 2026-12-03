@@ -2,6 +2,7 @@ package com.example.medicioncloro
 
 import com.example.medicioncloro.data.remote.AccessTokenProvider
 import com.example.medicioncloro.data.remote.ApiAuthInterceptor
+import com.example.medicioncloro.data.remote.ActualizarMedicionRequest
 import com.example.medicioncloro.data.remote.CrearMedicionRequest
 import com.example.medicioncloro.data.remote.MedicionesApi
 import kotlinx.coroutines.runBlocking
@@ -9,6 +10,8 @@ import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
@@ -130,6 +133,137 @@ class MedicionesApiTest {
             val cuerpo = request.body.readUtf8()
             assertTrue(cuerpo.contains("\"clientRequestId\""))
             assertTrue(cuerpo.contains("2026-11-30T10:30:00"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun corrigeUnaMedicionYEnvíaLosCamposOpcionalesNulos() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "id": 42,
+                      "puntoId": 2,
+                      "registradoPorUserId": 12,
+                      "cloroLibre": 4.2,
+                      "ph": 7.2,
+                      "temperatura": null,
+                      "turbidez": null,
+                      "fechaHora": "2026-11-30T10:30:00",
+                      "estado": "NORMAL",
+                      "observaciones": "Corrección",
+                      "evidenciaUri": null,
+                      "creadoEn": "2026-11-30T13:30:00Z"
+                    }
+                    """.trimIndent()
+                )
+        )
+        server.start()
+
+        try {
+            val api = Retrofit.Builder()
+                .baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MedicionesApi::class.java)
+            val respuesta = api.actualizarMedicion(
+                42,
+                ActualizarMedicionRequest(4.2, 7.2, null, null, "Corrección")
+            )
+            val request = server.takeRequest()
+
+            assertEquals("PUT", request.method)
+            assertEquals("/api/v1/mediciones/42", request.path)
+            assertFalse(request.body.readUtf8().contains("\"temperatura\""))
+            assertNull(respuesta.temperatura)
+            assertNull(respuesta.turbidez)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun obtieneElHistorialDeCorreccionesConValoresYResponsable() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    [{
+                      "id": 3,
+                      "medicionId": 42,
+                      "corregidoPorUserId": 20,
+                      "corregidoEn": "2026-11-30T13:45:00Z",
+                      "cloroLibreAnterior": 2.5,
+                      "cloroLibreNuevo": 4.2,
+                      "phAnterior": 6.8,
+                      "phNuevo": 7.2,
+                      "temperaturaAnterior": 18.5,
+                      "temperaturaNueva": null,
+                      "turbidezAnterior": 2.3,
+                      "turbidezNueva": null,
+                      "estadoAnterior": "CRITICO",
+                      "estadoNuevo": "NORMAL",
+                      "observacionesAnteriores": "Inicial",
+                      "observacionesNuevas": "Corregida"
+                    }]
+                    """.trimIndent()
+                )
+        )
+        server.start()
+
+        try {
+            val api = Retrofit.Builder()
+                .baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MedicionesApi::class.java)
+
+            val correcciones = api.obtenerHistorialCorrecciones(42)
+            val request = server.takeRequest()
+
+            assertEquals("GET", request.method)
+            assertEquals("/api/v1/mediciones/42/historial-correcciones", request.path)
+            assertEquals(20L, correcciones.single().corregidoPorUserId)
+            assertEquals("2026-11-30T13:45:00Z", correcciones.single().corregidoEn)
+            assertEquals(2.5, correcciones.single().cloroLibreAnterior, 0.0)
+            assertEquals(4.2, correcciones.single().cloroLibreNuevo, 0.0)
+            assertNull(correcciones.single().temperaturaNueva)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun descargaLaFotoDeEvidenciaDeUnaMedicion() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "image/jpeg")
+                .setBody("foto")
+        )
+        server.start()
+
+        try {
+            val api = Retrofit.Builder()
+                .baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MedicionesApi::class.java)
+
+            assertEquals("foto", api.descargarEvidencia(42).string())
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertEquals("/api/v1/mediciones/42/evidencia", request.path)
         } finally {
             server.shutdown()
         }
@@ -261,6 +395,52 @@ class MedicionesApiTest {
             assertEquals(7L, granjas.single().id)
             assertEquals("GN", granjas.single().codigo)
             assertEquals("Granja Norte", granjas.single().nombre)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun iniciaLaRevisionDeUnaAlertaEnElServicio() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "id": 9,
+                      "medicionId": 42,
+                      "puntoId": 2,
+                      "registradaPorUserId": 12,
+                      "severidad": "ADVERTENCIA",
+                      "tipo": "CLORO_INSUFICIENTE",
+                      "estado": "EN_PROCESO",
+                      "fechaHora": "2026-11-30T10:30:00",
+                      "acciones": [],
+                      "cerradaPorUserId": null,
+                      "medicionVerificacionId": null,
+                      "cerradaEn": null
+                    }
+                    """.trimIndent()
+                )
+        )
+        server.start()
+
+        try {
+            val api = Retrofit.Builder()
+                .baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MedicionesApi::class.java)
+
+            val respuesta = api.iniciarRevision(9)
+            val request = server.takeRequest()
+
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/alertas/9/iniciar-revision", request.path)
+            assertEquals("EN_PROCESO", respuesta.estado)
         } finally {
             server.shutdown()
         }

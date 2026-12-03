@@ -17,7 +17,7 @@ fun validarNumeroMedicion(
         return if (requerido) {
             ResultadoNumeroMedicion(null, "Campo obligatorio")
         } else {
-            ResultadoNumeroMedicion(0.0, null)
+            ResultadoNumeroMedicion(null, null)
         }
     }
 

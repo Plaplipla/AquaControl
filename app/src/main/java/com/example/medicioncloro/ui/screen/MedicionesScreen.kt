@@ -319,14 +319,14 @@ fun MedicionCard(medicion: Medicion, nombrePunto: String) {
                     Column {
                         Text("Temp.", fontSize = 11.sp, color = CorporateTextGray)
                         Text(
-                            text = if (medicion.temperatura > 0.0) formatearTemp(medicion.temperatura) else "-",
+                            text = medicion.temperatura?.let(::formatearTemp) ?: "-",
                             fontWeight = FontWeight.Bold, fontSize = 14.sp
                         )
                     }
                     Column {
                         Text("Turbidez", fontSize = 11.sp, color = CorporateTextGray)
                         Text(
-                            text = if (medicion.turbidez > 0.0) formatearTurbidez(medicion.turbidez) else "-",
+                            text = medicion.turbidez?.let(::formatearTurbidez) ?: "-",
                             fontWeight = FontWeight.Bold, fontSize = 14.sp
                         )
                     }

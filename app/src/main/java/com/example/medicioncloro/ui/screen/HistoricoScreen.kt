@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.medicioncloro.data.EstadoMedicion
+import com.example.medicioncloro.data.remote.etiqueta
+import com.example.medicioncloro.data.remote.etiquetaEstadoAlerta
 import com.example.medicioncloro.model.*
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
 import com.example.medicioncloro.ui.screen.components.getRoleColor
@@ -25,7 +27,15 @@ import com.example.medicioncloro.ui.viewmodel.MedicionViewModel
 @Composable
 fun HistoricoScreen(viewModel: MedicionViewModel, rol: Rol) {
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
+    val alertas by viewModel.alertasServidor.collectAsStateWithLifecycle()
+    val puntos by viewModel.puntosServidor.collectAsStateWithLifecycle()
     var filtroTiempo by remember { mutableStateOf("Todos") }
+    val alertasCorregidas = alertas.filter { it.estado == "CERRADA" }
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarAlertasServidor()
+        viewModel.cargarCatalogoServidor()
+    }
 
     val medicionesFiltradas = when (filtroTiempo) {
         "24h" -> mediciones.take(3)
@@ -80,10 +90,51 @@ fun HistoricoScreen(viewModel: MedicionViewModel, rol: Rol) {
                         )
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(viewModel.obtenerNombrePunto(m.puntoId), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                viewModel.obtenerDescripcionGranjaPunto(m.puntoId),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
                             Text("Cloro: ${formatearCloro(m.cloroLibre)} | pH: ${formatearPh(m.ph)}", fontSize = 12.sp, color = CorporateTextGray)
                         }
                         Text(m.fechaHora.substringBefore(" "), fontSize = 12.sp, color = CorporateTextGray)
+                    }
+                }
+            }
+            if (alertasCorregidas.isNotEmpty()) {
+                item {
+                    Text(
+                        "Desviaciones corregidas",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
+                items(alertasCorregidas, key = { "alerta-${it.id}" }) { alerta ->
+                    val punto = puntos.firstOrNull { it.id == alerta.puntoId }
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                punto?.let { "${it.granja} · ${it.etiqueta()}" }
+                                    ?: "Punto #${alerta.puntoId}",
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("${alerta.tipo} · ${alerta.severidad}")
+                            Text(
+                                "${etiquetaEstadoAlerta(alerta.estado)} · ${alerta.fechaHora}",
+                                color = CorporateTextGray
+                            )
+                            Text(
+                                "Cerrada por usuario #${alerta.cerradaPorUserId ?: "—"} · " +
+                                    "Verificación #${alerta.medicionVerificacionId ?: "—"}",
+                                color = CorporateTextGray
+                            )
+                        }
                     }
                 }
             }

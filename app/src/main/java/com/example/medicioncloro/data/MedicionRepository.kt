@@ -1,6 +1,7 @@
 package com.example.medicioncloro.data
 
 import com.example.medicioncloro.data.remote.MedicionesApi
+import com.example.medicioncloro.data.remote.ActualizarMedicionRequest
 import com.example.medicioncloro.data.remote.AccionCorrectivaRequest
 import com.example.medicioncloro.data.remote.CerrarAlertaRequest
 import com.example.medicioncloro.data.remote.toCrearMedicionRequest
@@ -33,8 +34,49 @@ class MedicionRepository(
         fechaHasta: String? = null
     ) = medicionesApi.listarAlertas(granjaId, puntoId, estado, fechaDesde, fechaHasta)
 
+    suspend fun obtenerMedicionServidor(medicionId: Long) =
+        medicionesApi.obtenerMedicion(medicionId)
+
+    suspend fun obtenerHistorialCorrecciones(medicionId: Long) =
+        medicionesApi.obtenerHistorialCorrecciones(medicionId)
+
+    suspend fun actualizarMedicionServidor(
+        medicionId: Long,
+        solicitud: ActualizarMedicionRequest,
+        evidenciaUriNueva: String?,
+        usuarioId: Long,
+        nombreUsuario: String
+    ): com.example.medicioncloro.data.remote.MedicionApiResponse {
+        var medicion = medicionesApi.actualizarMedicion(medicionId, solicitud)
+        guardarMedicionServidorEnCache(medicion, usuarioId, nombreUsuario)
+        if (!evidenciaUriNueva.isNullOrBlank()) {
+            val evidenciaRemota = try {
+                subirEvidencia(medicionId, evidenciaUriNueva)
+            } catch (error: HttpException) {
+                throw EvidenciaUploadException(error)
+            } catch (error: IOException) {
+                throw EvidenciaUploadException(error)
+            }
+            medicion = medicion.copy(evidenciaUri = evidenciaRemota)
+            guardarMedicionServidorEnCache(medicion, usuarioId, nombreUsuario)
+        }
+        return medicion
+    }
+
+    suspend fun descargarEvidencia(medicionId: Long, destino: Uri) {
+        val contenido = medicionesApi.descargarEvidencia(medicionId)
+        val salida = context.contentResolver.openOutputStream(destino)
+            ?: throw IOException("No se pudo guardar la evidencia en el destino seleccionado.")
+        contenido.byteStream().use { entrada ->
+            salida.use { entrada.copyTo(it) }
+        }
+    }
+
     suspend fun agregarAccionCorrectiva(alertaId: Long, descripcion: String) =
         medicionesApi.agregarAccion(alertaId, AccionCorrectivaRequest(descripcion))
+
+    suspend fun iniciarRevision(alertaId: Long) =
+        medicionesApi.iniciarRevision(alertaId)
 
     suspend fun cerrarAlertaServidor(alertaId: Long, medicionVerificacionId: Long) =
         medicionesApi.cerrarAlerta(alertaId, CerrarAlertaRequest(medicionVerificacionId))
@@ -158,15 +200,7 @@ class MedicionRepository(
             do {
                 val resultado = medicionesApi.listarMediciones(pagina, 100)
                 resultado.contenido.forEach { respuesta ->
-                    val existente = medicionDao.buscarPorIdServidor(respuesta.id)
-                    medicionDao.guardarDesdeServidor(
-                        respuesta.toLocalMedicion(
-                            localId = existente?.id ?: 0,
-                            clientRequestId = existente?.clientRequestId,
-                            usuarioActualId = usuarioId,
-                            nombreUsuarioActual = nombreUsuario
-                        )
-                    )
+                    guardarMedicionServidorEnCache(respuesta, usuarioId, nombreUsuario)
                     guardadas++
                 }
                 pagina++
@@ -218,9 +252,13 @@ class MedicionRepository(
     }
 
     private suspend fun subirEvidenciaPendiente(medicionId: Long, evidenciaUri: String) {
+        subirEvidencia(medicionId, evidenciaUri)
+    }
+
+    private suspend fun subirEvidencia(medicionId: Long, evidenciaUri: String): String {
         val uri = Uri.parse(evidenciaUri)
         val entrada = context.contentResolver.openInputStream(uri)
-            ?: return
+            ?: throw IOException("No se pudo abrir la nueva evidencia fotográfica.")
         val nombre = uri.lastPathSegment?.substringAfterLast('/') ?: "evidencia.jpg"
         val extension = nombre.substringAfterLast('.', "jpg")
         val bytes = entrada.use { it.readBytes() }
@@ -236,9 +274,28 @@ class MedicionRepository(
             "evidencia-$medicionId.$extension",
             cuerpo
         )
-        medicionesApi.subirEvidencia(medicionId, parte)
+        return medicionesApi.subirEvidencia(medicionId, parte)["evidenciaUri"]
+            ?: throw IOException("El servidor no confirmó la carga de la evidencia.")
+    }
+
+    private suspend fun guardarMedicionServidorEnCache(
+        respuesta: com.example.medicioncloro.data.remote.MedicionApiResponse,
+        usuarioId: Long,
+        nombreUsuario: String
+    ) {
+        val existente = medicionDao.buscarPorIdServidor(respuesta.id)
+        medicionDao.guardarDesdeServidor(
+            respuesta.toLocalMedicion(
+                localId = existente?.id ?: 0,
+                clientRequestId = existente?.clientRequestId,
+                usuarioActualId = usuarioId,
+                nombreUsuarioActual = nombreUsuario
+            )
+        )
     }
 }
+
+class EvidenciaUploadException(cause: Throwable) : IOException(cause)
 
 data class ResultadoSincronizacion(
     val cantidad: Int,

@@ -222,8 +222,8 @@ private fun EditarMedicionPendienteDialog(
     }
     var cloro by remember(medicion.id) { mutableStateOf(medicion.cloroLibre.toString()) }
     var ph by remember(medicion.id) { mutableStateOf(medicion.ph.toString()) }
-    var temperatura by remember(medicion.id) { mutableStateOf(medicion.temperatura.toString()) }
-    var turbidez by remember(medicion.id) { mutableStateOf(medicion.turbidez.toString()) }
+    var temperatura by remember(medicion.id) { mutableStateOf(medicion.temperatura?.toString().orEmpty()) }
+    var turbidez by remember(medicion.id) { mutableStateOf(medicion.turbidez?.toString().orEmpty()) }
     var observaciones by remember(medicion.id) { mutableStateOf(medicion.observaciones) }
     var intentoGuardar by remember(medicion.id) { mutableStateOf(false) }
     var menuPuntosAbierto by remember(medicion.id) { mutableStateOf(false) }
@@ -486,8 +486,8 @@ private fun EditarMedicionPendienteDialog(
                                 fechaHora = fechaHoraChileParaGuardar(checkNotNull(fechaHoraParseada)),
                                 cloroLibre = cloroValidado,
                                 ph = checkNotNull(phValidacion.valor),
-                                temperatura = checkNotNull(temperaturaValidacion.valor),
-                                turbidez = checkNotNull(turbidezValidacion.valor),
+                                temperatura = temperaturaValidacion.valor,
+                                turbidez = turbidezValidacion.valor,
                                 estado = calcularEstado(cloroValidado),
                                 observaciones = observaciones,
                                 evidenciaUri = evidenciaUri?.toString()

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.medicioncloro.data.remote.etiqueta
+import com.example.medicioncloro.data.remote.etiquetaEstadoAlerta
 import com.example.medicioncloro.ui.screen.components.CorporateHeader
 import com.example.medicioncloro.ui.theme.CorporateRed
 import com.example.medicioncloro.ui.theme.CorporateTextDark
@@ -89,7 +90,7 @@ fun AuditoriaScreen(viewModel: MedicionViewModel) {
                             fontWeight = FontWeight.Bold,
                             color = CorporateTextDark
                         )
-                        Text("${alerta.tipo} · ${alerta.severidad} · ${alerta.estado}")
+                        Text("${alerta.tipo} · ${alerta.severidad} · ${etiquetaEstadoAlerta(alerta.estado)}")
                         Text(
                             "Detectada: ${alerta.fechaHora} · Usuario #${alerta.registradaPorUserId}",
                             color = CorporateTextGray

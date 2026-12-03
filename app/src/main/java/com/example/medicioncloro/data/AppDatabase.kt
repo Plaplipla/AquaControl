@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Medicion::class, Alerta::class, Desviacion::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -30,7 +30,12 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "mediciones_db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+                ).addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5
+                ).build()
                 INSTANCE = instance
                 instance
             }
@@ -67,6 +72,55 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL(
                     "ALTER TABLE mediciones ADD COLUMN fechaHoraEnChile INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE mediciones_nueva (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        puntoId INTEGER NOT NULL,
+                        cloroLibre REAL NOT NULL,
+                        ph REAL NOT NULL,
+                        temperatura REAL,
+                        turbidez REAL,
+                        fechaHora TEXT NOT NULL,
+                        estado TEXT NOT NULL,
+                        observaciones TEXT NOT NULL,
+                        registradoPor TEXT NOT NULL,
+                        evidenciaUri TEXT,
+                        fechaHoraEnChile INTEGER NOT NULL,
+                        sincronizado INTEGER NOT NULL,
+                        clientRequestId TEXT NOT NULL DEFAULT '',
+                        registradoPorUserId INTEGER,
+                        idServidor INTEGER
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL(
+                    """
+                    INSERT INTO mediciones_nueva (
+                        id, puntoId, cloroLibre, ph, temperatura, turbidez, fechaHora,
+                        estado, observaciones, registradoPor, evidenciaUri, fechaHoraEnChile,
+                        sincronizado, clientRequestId, registradoPorUserId, idServidor
+                    )
+                    SELECT
+                        id, puntoId, cloroLibre, ph, temperatura, turbidez, fechaHora,
+                        estado, observaciones, registradoPor, evidenciaUri, fechaHoraEnChile,
+                        sincronizado, clientRequestId, registradoPorUserId, idServidor
+                    FROM mediciones
+                    """.trimIndent()
+                )
+                database.execSQL("DROP TABLE mediciones")
+                database.execSQL("ALTER TABLE mediciones_nueva RENAME TO mediciones")
+                database.execSQL(
+                    "CREATE UNIQUE INDEX index_mediciones_clientRequestId ON mediciones(clientRequestId)"
+                )
+                database.execSQL(
+                    "CREATE UNIQUE INDEX index_mediciones_idServidor ON mediciones(idServidor)"
                 )
             }
         }

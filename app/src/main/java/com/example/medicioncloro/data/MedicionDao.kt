@@ -58,8 +58,8 @@ interface MedicionDao {
         fechaHora: String,
         cloroLibre: Double,
         ph: Double,
-        temperatura: Double,
-        turbidez: Double,
+        temperatura: Double?,
+        turbidez: Double?,
         estado: String,
         observaciones: String,
         evidenciaUri: String?
