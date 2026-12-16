@@ -6,10 +6,10 @@ plugins {
 }
 
 val apiBaseUrl = providers.gradleProperty("aquacontrolApiBaseUrl")
-    .orElse("http://10.0.2.2:8080/")
+    .orElse("http://10.0.2.2:8096/")  // Puerto anterior: 8080
     .get()
 val medicionesApiBaseUrl = providers.gradleProperty("aquacontrolMedicionesApiBaseUrl")
-    .orElse("http://10.0.2.2:8080/")
+    .orElse("http://10.0.2.2:8096/")  // Puerto anterior: 8080
     .get()
 val climaApiBaseUrl = providers.gradleProperty("aquacontrolClimaApiBaseUrl")
     .orElse("https://api.open-meteo.com/")
