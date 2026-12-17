@@ -1,5 +1,6 @@
 # AquaControl — Medición de Cloro en Línea
 
+**Tablero Trello del equipo:** https://trello.com/b/AxA7wSXy/aquacontrol-microservicios
 **Asignatura:** Desarrollo de Aplicaciones Móviles
 
 **Integrantes:**
