@@ -16,7 +16,8 @@ AquaControl es una aplicación nativa para Android que digitaliza el monitoreo d
 - **Operario:** consulta las granjas asignadas, registra mediciones y adjunta evidencia fotográfica.
 - **Supervisor:** consulta puntos y alertas de su ámbito, corrige los valores de mediciones, descarga su evidencia fotográfica, registra acciones correctivas y cierra alertas tras una medición NORMAL posterior del mismo punto.
 - **Seguimiento de desviaciones:** las alertas pasan de No corregido a En revisión y luego a Corregido; cada estado se muestra en su bandeja correspondiente. Las correcciones de cloro deben quedar dentro del rango normal de 3.00–5.00 ppm.
-- **Jefatura:** administra usuarios y asignaciones, consulta reportes con filtros y descarga exportaciones PDF y Excel (XLSX).
+- **Jefatura:** administra usuarios y asignaciones, puede restablecer sus contraseñas, consulta reportes con filtros y descarga exportaciones PDF y Excel (XLSX).
+- **Perfil:** cada usuario puede cambiar su contraseña confirmando la actual y definiendo una nueva.
 - **Trabajo sin conexión:** Room almacena mediciones pendientes de sincronización; la app intenta enviarlas al backend y usa identificadores idempotentes para evitar duplicados al reintentar.
 - **Parámetros opcionales:** temperatura y turbidez pueden quedar vacías; al corregir una medición, el supervisor puede dejarlas nulas.
 - **Catálogo y clima:** consulta granjas y puntos desde el backend y presenta información meteorológica asociada a las coordenadas de las granjas mediante la API externa integrada.

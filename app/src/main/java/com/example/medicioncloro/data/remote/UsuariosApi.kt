@@ -17,6 +17,11 @@ data class PerfilUpdateRequest(
     val correo: String
 )
 
+data class CambiarPasswordRequest(
+    val contrasenaActual: String,
+    val nuevaContrasena: String
+)
+
 data class UsuarioCreateRequest(
     val nombre: String,
     val correo: String,
@@ -65,6 +70,9 @@ interface UsuariosApi {
 
     @PUT("api/v1/usuarios/me")
     suspend fun actualizarPerfil(@Body solicitud: PerfilUpdateRequest): UsuarioResponse
+
+    @PUT("api/v1/usuarios/me/password")
+    suspend fun cambiarContrasena(@Body solicitud: CambiarPasswordRequest)
 
     @GET("api/v1/usuarios")
     suspend fun listarUsuarios(): List<UsuarioResponse>

@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -246,6 +247,7 @@ private fun UsuarioFormDialog(
     var nombre by remember(usuario?.id) { mutableStateOf(usuario?.nombre.orEmpty()) }
     var correo by remember(usuario?.id) { mutableStateOf(usuario?.correo.orEmpty()) }
     var contrasena by remember(usuario?.id) { mutableStateOf("") }
+    var confirmarContrasena by remember(usuario?.id) { mutableStateOf("") }
     var rol by remember(usuario?.id) {
         mutableStateOf(usuario?.rol?.let(::rolFromCode) ?: Rol.OPERARIO)
     }
@@ -283,11 +285,39 @@ private fun UsuarioFormDialog(
                 )
                 OutlinedTextField(
                     value = contrasena,
-                    onValueChange = { contrasena = it },
-                    label = { Text(if (usuario == null) "Contraseña" else "Nueva contraseña (opcional)") },
+                    onValueChange = {
+                        contrasena = it
+                        errorFormulario = null
+                    },
+                    label = {
+                        Text(if (usuario == null) "Contraseña inicial" else "Restablecer contraseña (opcional)")
+                    },
                     singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (usuario != null) {
+                    Text(
+                        "Déjala vacía para conservar la contraseña actual. Comunica la nueva clave al usuario por un canal seguro.",
+                        color = CorporateTextGray,
+                        fontSize = 12.sp
+                    )
+                    if (contrasena.isNotBlank()) {
+                        OutlinedTextField(
+                            value = confirmarContrasena,
+                            onValueChange = {
+                                confirmarContrasena = it
+                                errorFormulario = null
+                            },
+                            label = { Text("Confirmar nueva contraseña") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
                 Box {
                     OutlinedButton(onClick = { rolMenuAbierto = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Rol: ${rol.etiqueta}")
@@ -365,8 +395,11 @@ private fun UsuarioFormDialog(
                     when {
                         nombre.isBlank() || correo.isBlank() ->
                             errorFormulario = "Completa el nombre y el correo."
-                        usuario == null && contrasena.length < 8 ->
-                            errorFormulario = "La contraseña debe tener al menos 8 caracteres."
+                        (usuario == null || contrasena.isNotBlank()) && contrasena.length !in 8..72 ->
+                            errorFormulario = "La contraseña debe tener entre 8 y 72 caracteres."
+                        usuario != null && contrasena.isNotBlank() &&
+                            contrasena != confirmarContrasena ->
+                            errorFormulario = "Las contraseñas no coinciden."
                         rol == Rol.OPERARIO && granjas.isEmpty() ->
                             errorFormulario = "Asigna al operario al menos una granja."
                         rol == Rol.SUPERVISOR && granjas.isEmpty() ->

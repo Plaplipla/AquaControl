@@ -1,6 +1,7 @@
 package com.example.medicioncloro.data
 
 import com.example.medicioncloro.data.remote.LoginRequest
+import com.example.medicioncloro.data.remote.CambiarPasswordRequest
 import com.example.medicioncloro.data.remote.PerfilUpdateRequest
 import com.example.medicioncloro.data.remote.SessionTokenStore
 import com.example.medicioncloro.data.remote.UsuarioCreateRequest
@@ -48,6 +49,10 @@ class AuthRepository(private val api: UsuariosApi) {
 
     suspend fun actualizarPerfil(nombre: String, correo: String): Usuario = ejecutarApi {
         api.actualizarPerfil(PerfilUpdateRequest(nombre.trim(), correo.trim())).toUsuario()
+    }
+
+    suspend fun cambiarContrasena(contrasenaActual: String, nuevaContrasena: String) = ejecutarApi {
+        api.cambiarContrasena(CambiarPasswordRequest(contrasenaActual, nuevaContrasena))
     }
 
     suspend fun listarUsuarios(): List<UsuarioResponse> = ejecutarApi {

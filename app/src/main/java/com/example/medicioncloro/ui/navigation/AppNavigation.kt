@@ -256,14 +256,20 @@ fun AppNavigation(
                     val notif by sessionVM.notifActivas.collectAsStateWithLifecycle()
                     val actualizando by sessionVM.isUpdatingProfile.collectAsStateWithLifecycle()
                     val mensajePerfil by sessionVM.profileMessage.collectAsStateWithLifecycle()
+                    val cambiandoContrasena by sessionVM.isChangingPassword.collectAsStateWithLifecycle()
+                    val mensajeContrasena by sessionVM.passwordMessage.collectAsStateWithLifecycle()
                     PerfilScreen(
                         usuario = usuario!!,
                         notifActivas = notif,
                         isSaving = actualizando,
                         mensaje = mensajePerfil,
+                        isChangingPassword = cambiandoContrasena,
+                        passwordMessage = mensajeContrasena,
                         onCargarPerfil = { sessionVM.cargarPerfil() },
                         onActualizarPerfil = sessionVM::actualizarPerfil,
                         onLimpiarMensaje = sessionVM::limpiarMensajePerfil,
+                        onCambiarContrasena = sessionVM::cambiarContrasena,
+                        onLimpiarMensajeContrasena = sessionVM::limpiarMensajeContrasena,
                         onNotifChange = { sessionVM.setNotifActivas(it) },
                         onLogout = { sessionVM.logout() }
                     )

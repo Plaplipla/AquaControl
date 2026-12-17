@@ -2,6 +2,7 @@ package com.example.medicioncloro
 
 import com.example.medicioncloro.data.AuthRepository
 import com.example.medicioncloro.data.remote.AuthResponse
+import com.example.medicioncloro.data.remote.CambiarPasswordRequest
 import com.example.medicioncloro.data.remote.LoginRequest
 import com.example.medicioncloro.data.remote.PerfilUpdateRequest
 import com.example.medicioncloro.data.remote.UsuarioResponse
@@ -41,6 +42,10 @@ class AuthRepositoryTest {
             override suspend fun obtenerPerfil() = error("No se esperaba obtener el perfil")
             override suspend fun actualizarPerfil(solicitud: PerfilUpdateRequest) =
                 error("No se esperaba actualizar el perfil")
+            override suspend fun cambiarContrasena(solicitud: CambiarPasswordRequest) {
+                assertEquals("secreto-actual", solicitud.contrasenaActual)
+                assertEquals("secreto-nuevo", solicitud.nuevaContrasena)
+            }
             override suspend fun listarUsuarios() = error("No se esperaba listar usuarios")
             override suspend fun obtenerUsuario(id: Long) = error("No se esperaba obtener un usuario")
             override suspend fun crearUsuario(solicitud: UsuarioCreateRequest) =
@@ -51,13 +56,15 @@ class AuthRepositoryTest {
                 error("No se esperaba desactivar un usuario")
         }
 
-        val sesion = AuthRepository(api).iniciarSesion("operario@empresa.cl ", "secreto")
+        val repository = AuthRepository(api)
+        val sesion = repository.iniciarSesion("operario@empresa.cl ", "secreto")
 
         assertEquals("jwt-de-prueba", sesion.accessToken)
         assertEquals(12L, sesion.usuario.id)
         assertEquals(Rol.OPERARIO, sesion.usuario.rol)
         assertEquals(listOf(2L, 5L), sesion.usuario.granjasAsignadas)
         assertEquals("jwt-de-prueba", SessionTokenStore.accessToken())
+        repository.cambiarContrasena("secreto-actual", "secreto-nuevo")
         SessionTokenStore.clear()
     }
 }

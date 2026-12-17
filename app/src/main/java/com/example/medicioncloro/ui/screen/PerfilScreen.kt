@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -35,14 +36,21 @@ fun PerfilScreen(
     notifActivas: Boolean,
     isSaving: Boolean,
     mensaje: String?,
+    isChangingPassword: Boolean,
+    passwordMessage: String?,
     onCargarPerfil: () -> Unit,
     onActualizarPerfil: (String, String) -> Unit,
     onLimpiarMensaje: () -> Unit,
+    onCambiarContrasena: (String, String, String) -> Unit,
+    onLimpiarMensajeContrasena: () -> Unit,
     onNotifChange: (Boolean) -> Unit,
     onLogout: () -> Unit
 ) {
     var nombre by remember(usuario.id) { mutableStateOf(usuario.nombre) }
     var correo by remember(usuario.id) { mutableStateOf(usuario.correo) }
+    var contrasenaActual by remember(usuario.id) { mutableStateOf("") }
+    var nuevaContrasena by remember(usuario.id) { mutableStateOf("") }
+    var confirmarContrasena by remember(usuario.id) { mutableStateOf("") }
 
     LaunchedEffect(usuario.id, usuario.nombre, usuario.correo) {
         nombre = usuario.nombre
@@ -51,6 +59,14 @@ fun PerfilScreen(
 
     LaunchedEffect(usuario.id) {
         onCargarPerfil()
+    }
+
+    LaunchedEffect(passwordMessage) {
+        if (passwordMessage?.startsWith("Contraseña actualizada") == true) {
+            contrasenaActual = ""
+            nuevaContrasena = ""
+            confirmarContrasena = ""
+        }
     }
 
     Column(
@@ -145,6 +161,92 @@ fun PerfilScreen(
                 fontSize = 14.sp
             )
         }
+        Spacer(Modifier.height(24.dp))
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Cambiar contraseña", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    "Confirma tu contraseña actual para guardar una nueva.",
+                    fontSize = 13.sp,
+                    color = CorporateTextGray
+                )
+                OutlinedTextField(
+                    value = contrasenaActual,
+                    onValueChange = {
+                        contrasenaActual = it
+                        onLimpiarMensajeContrasena()
+                    },
+                    label = { Text("Contraseña actual") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = nuevaContrasena,
+                    onValueChange = {
+                        nuevaContrasena = it
+                        onLimpiarMensajeContrasena()
+                    },
+                    label = { Text("Nueva contraseña (8 a 72 caracteres)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmarContrasena,
+                    onValueChange = {
+                        confirmarContrasena = it
+                        onLimpiarMensajeContrasena()
+                    },
+                    label = { Text("Confirmar nueva contraseña") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        onCambiarContrasena(contrasenaActual, nuevaContrasena, confirmarContrasena)
+                    },
+                    enabled = !isChangingPassword,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryWaterBlue)
+                ) {
+                    if (isChangingPassword) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Actualizar contraseña")
+                    }
+                }
+                if (passwordMessage != null) {
+                    Text(
+                        passwordMessage,
+                        color = if (passwordMessage.startsWith("Contraseña actualizada")) {
+                            CorporateDarkBlue
+                        } else {
+                            CorporateRed
+                        },
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
 
         Card(
